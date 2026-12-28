@@ -1,7 +1,13 @@
-const { Client, GatewayIntentBits } = require('discord.js');
+const { Client, GatewayIntentBits, EmbedBuilder, ActivityType, Events } = require('discord.js');
 const getPlayer = require('./player');
 const jf = require('./jellyfin');
+const S = require('./settings');
 const client = new Client({ intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildVoiceStates] });
+const panel = process.env.PUBLIC_URL || '';
+const host = () => { try { return new URL(panel).host; } catch { return ''; } };
+const fmt = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+const isId = v => /^[0-9a-f]{32}$/i.test(v || '');
+const fail = m => ({ embeds: [new EmbedBuilder().setColor(0xe5484d).setDescription('⚠️ ' + m)] });
 
 // Shared by slash commands and the web panel
 client.run = async (guildId, action, args, userId) => {
@@ -15,13 +21,17 @@ client.run = async (guildId, action, args, userId) => {
     if (!allowed(guild.channels.cache.get(id))) throw new Error('Join or pick a voice channel first');
     const tracks = action === 'add' ? await jf.item(args.id) : action === 'playlist' ? await jf.playlistTracks(args.id) : [];
     await p.connect(id);
-    p.add(tracks);
+    p.add(tracks, !!args.next);
   } else if (action === 'skip') p.next();
   else if (action === 'previous') p.previous();
   else if (action === 'seek' && p.current) p.start(Number(args.to ?? p.position + Number(args.by)) || 0);
   else if (action === 'pause') p.togglePause();
   else if (action === 'stop') p.destroy();
-  else if (action === 'volume') {
+  else if (action === 'clear') p.queue = [];
+  else if (action === 'loop') {
+    const modes = ['off', 'track', 'queue'];
+    p.loop = modes.includes(args.mode) ? args.mode : modes[(modes.indexOf(p.loop) + 1) % 3];
+  } else if (action === 'volume') {
     p.volume = Math.max(0, Math.min(150, Number(args.value) || 0));
     p.resource?.volume.setVolume(p.volume / 100);
   } else if (action === 'remove') p.queue.splice(Number(args.index), 1);
@@ -36,39 +46,88 @@ client.run = async (guildId, action, args, userId) => {
     await jf.createPlaylist(String(args.name).slice(0, 80), ids);
   }
   return {
-    current: p.current, queue: p.queue, position: p.position, paused: p.paused, volume: p.volume,
+    current: p.current, queue: p.queue, position: p.position, paused: p.paused, volume: p.volume, loop: p.loop,
     channelId: p.channelId || member.voice.channelId,
     channels: guild.channels.cache.filter(allowed).map(c => ({ id: c.id, name: c.name })),
   };
 };
 
+function embed(title, s, { track = s.current, list } = {}) {
+  const cfg = S.get();
+  const e = new EmbedBuilder().setColor(cfg.embedColor).setTitle(title).setFooter({ text: cfg.name });
+  if (panel) e.setURL(panel);
+  if (list) return e.setDescription(list.length ? list.map((t, n) => `${n + 1}. **${t.title}** · ${t.artist} \`${fmt(t.duration)}\``).join('\n').slice(0, 4000) : 'The queue is empty.');
+  if (!track) return e.setDescription('Nothing is playing. Use `/play` to start.');
+  const live = track.id === s.current?.id;
+  const done = live ? Math.round(Math.min(1, s.position / (track.duration || 1)) * 14) : 0;
+  const line = live ? `${'▬'.repeat(done)}🔘${'▬'.repeat(14 - done)}\n${fmt(s.position)} / ${fmt(track.duration)}` : `\`${fmt(track.duration)}\``;
+  e.setDescription(`**${track.title}**\n${track.artist}\n\n${line}`).setThumbnail(track.art);
+  if (live) e.addFields({ name: 'Volume', value: `${s.volume}%`, inline: true }, { name: 'Loop', value: s.loop, inline: true }, { name: 'Up next', value: String(s.queue.length), inline: true });
+  return e;
+}
+
 client.on('interactionCreate', async i => {
+  if (i.isAutocomplete()) {
+    let out = [];
+    try {
+      const q = i.options.getFocused();
+      if (i.commandName === 'play' && q.length >= 2) out = (await jf.search(q, 15)).map(t => ({ name: `${t.title} · ${t.artist}`.slice(0, 100), value: t.id }));
+      if (i.commandName === 'playlist') out = (await jf.playlists()).filter(p => p.name.toLowerCase().includes(q.toLowerCase())).slice(0, 25).map(p => ({ name: p.name.slice(0, 100), value: p.id }));
+    } catch {}
+    return i.respond(out).catch(() => {});
+  }
   if (!i.isChatInputCommand() || !i.guildId) return;
   try {
     await i.deferReply();
     const run = (action, args = {}) => client.run(i.guildId, action, args, i.user.id);
-    let name = i.commandName;
+    let name = i.commandName, track, title;
     const args = {};
+    if (name === 'panel') {
+      const cfg = S.get();
+      return await i.editReply({ embeds: [new EmbedBuilder().setColor(cfg.embedColor).setTitle(`${cfg.name} web panel`).setURL(panel).setDescription(`Control the queue, playlists and volume from your browser:\n${panel}`)] });
+    }
     if (name === 'play' || name === 'playlist') {
       const q = i.options.getString('name');
-      const found = name === 'play' ? (await jf.search(q))[0]
-        : (await jf.playlists()).find(p => p.name.toLowerCase().includes(q.toLowerCase()));
-      if (!found) return await i.editReply('Nothing found in Jellyfin.');
-      args.id = found.id;
       args.channelId = i.member.voice.channelId;
-      if (!args.channelId) return await i.editReply('Join a voice channel first.');
-      if (name === 'play') name = 'add';
+      if (!args.channelId) return await i.editReply(fail('Join a voice channel first.'));
+      if (name === 'play') {
+        track = (isId(q) ? await jf.item(q) : await jf.search(q, 1))[0];
+        if (!track) return await i.editReply(fail('Nothing found in Jellyfin.'));
+        args.id = track.id; name = 'add';
+      } else {
+        const all = await jf.playlists();
+        const pl = all.find(p => p.id === q) || all.find(p => p.name.toLowerCase().includes(q.toLowerCase()));
+        if (!pl) return await i.editReply(fail('No playlist found with that name.'));
+        args.id = pl.id; title = `Playlist loaded: ${pl.name}`;
+      }
     } else if (!['queue', 'nowplaying'].includes(name)) {
-      if (i.member.voice.channelId !== (await run('state')).channelId) return await i.editReply('Join my voice channel first.');
+      if (i.member.voice.channelId !== (await run('state')).channelId) return await i.editReply(fail('Join my voice channel first.'));
     }
     if (name === 'volume') args.value = i.options.getInteger('level');
+    if (name === 'loop') args.mode = i.options.getString('mode');
     if (name === 'rewind') { name = 'seek'; args.by = -(i.options.getInteger('seconds') || 10); }
     const s = await run(name, args);
-    const now = s.current ? `Now playing: **${s.current.title}** by ${s.current.artist}` : 'Nothing is playing.';
-    const list = i.commandName === 'queue' ? s.queue.slice(0, 10).map((t, n) => `\n${n + 1}. ${t.title}`).join('') : '';
-    await i.editReply({ content: (now + list).slice(0, 2000), allowedMentions: { parse: [] } });
+    const titles = {
+      skip: 'Skipped', previous: 'Previous track', pause: s.paused ? 'Paused' : 'Resumed', seek: 'Rewound', stop: 'Stopped',
+      loop: `Loop: ${s.loop}`, clear: 'Queue cleared', volume: `Volume: ${s.volume}%`, queue: 'Queue', nowplaying: 'Now playing',
+    };
+    if (name === 'add') title = s.current?.id === track.id && !s.queue.length ? 'Now playing' : `Added to queue (position ${s.queue.length})`;
+    await i.editReply({ embeds: [embed(titles[name] || title, s, { track: track || s.current, list: name === 'queue' ? s.queue.slice(0, 10) : undefined })], allowedMentions: { parse: [] } });
   } catch (e) {
-    await i.editReply(e.message).catch(() => {});
+    await i.editReply(fail(e.message)).catch(() => {});
   }
 });
+
+let tick = 0;
+function presence() {
+  const active = [...getPlayer.all.values()].filter(p => p.current && !p.paused);
+  const options = [{ name: `/play · ${host() || 'web panel'}`, type: ActivityType.Playing }];
+  if (active.length) options.unshift({
+    name: (active.length === 1 ? `${active[0].current.title} · ${active[0].current.artist}` : `music in ${active.length} servers`).slice(0, 128),
+    type: ActivityType.Listening,
+  });
+  client.user.setPresence({ activities: [options[tick++ % options.length]], status: 'online' });
+}
+client.updatePresence = presence;
+client.once(Events.ClientReady, () => { presence(); setInterval(presence, 20000); });
 client.login(process.env.DISCORD_TOKEN);

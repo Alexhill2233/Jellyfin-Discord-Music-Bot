@@ -5,6 +5,8 @@ services:
     image: jellybot:latest
     restart: unless-stopped
     ports: ["3000:3000"]
+    volumes:
+      - jellybot-data:/data
     environment:
       DISCORD_TOKEN: ${DISCORD_TOKEN}
       DISCORD_CLIENT_ID: ${DISCORD_CLIENT_ID}
@@ -14,3 +16,5 @@ services:
       JELLYFIN_USERNAME: ${JELLYFIN_USERNAME}
       PUBLIC_URL: ${PUBLIC_URL}
       SHARDS: ${SHARDS:-auto}
+volumes:
+  jellybot-data:

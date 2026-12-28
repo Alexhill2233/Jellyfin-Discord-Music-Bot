@@ -7,27 +7,35 @@ A Discord music bot that plays music from your own [Jellyfin](https://jellyfin.o
 ## Features
 
 **Web panel**
+- Modern, responsive design that follows your light or dark theme, tinted by the album art
 - Log in with Discord; you only see servers you share with the bot
+- Your Discord profile picture in the corner, with a menu for bot settings and log out
 - Server selector and voice channel selector (only channels you can join)
-- Now playing with album art, progress and a seekable position bar
-- Previous, skip, rewind 10s, forward 10s, pause/resume and stop
-- Volume control (0 to 150%)
-- Search your Jellyfin library and add songs to the queue
-- Queue view with remove and shuffle
-- Browse and play Jellyfin playlists, and save the current queue as a new playlist
-- Live updates every 2 seconds, light and dark theme
+- Now playing with album art, seekable progress bar, previous, skip, rewind 10s, forward 10s, pause/resume, stop
+- Volume (0 to 150%), shuffle, repeat (off, song, queue) and clear queue
+- Search Jellyfin and add songs to the queue, or play them next
+- Queue with artwork, remove buttons and save-as-playlist
+- Browse and play Jellyfin playlists
+- Browser tab shows the current song
 
-**Discord slash commands**
-`/play`, `/playlist`, `/skip`, `/previous`, `/rewind`, `/pause`, `/volume`, `/stop`, `/queue`, `/nowplaying`
+**Bot settings (bot owner only)**
+- Bot name, panel colour, embed colour, logo and favicon, saved to a Docker volume and applied to the panel and every Discord embed
 
-**Bot**
-- Sharding via `ShardingManager`, so one deployment can serve many servers at once
-- Separate queue, volume and voice connection per server
+**Discord**
+- Rich embeds for every command, with album art, progress bar, volume, loop mode and queue size
+- Autocomplete: type `/play` and pick from matching Jellyfin songs as you type; `/playlist` suggests playlists too
+- Status rotates between what is playing and the web panel address
+- Commands: `/play`, `/playlist`, `/skip`, `/previous`, `/rewind`, `/pause`, `/volume`, `/loop`, `/clear`, `/stop`, `/queue`, `/nowplaying`, `/panel`
+- Leaves the voice channel after 5 minutes of silence
+
+**Under the hood**
+- Sharding via `ShardingManager`, so one deployment serves many servers
+- Separate queue, volume, loop mode and voice connection per server
 - Streams straight from Jellyfin through ffmpeg, with auto-reconnect
 - Supports Discord's current voice encryption (DAVE)
-- Runs as a single Docker container, multi-arch image (amd64 and arm64)
+- Multi-arch Docker image (amd64 and arm64)
 
-**Not included:** repeat/loop, autoplay, lyrics. Queues and web logins are kept in memory and reset when the container restarts.
+**Not included yet:** Lidarr requests, autoplay, lyrics. Queues and web logins are kept in memory and reset when the container restarts.
 
 ## Setup
 
@@ -56,6 +64,8 @@ services:
     restart: unless-stopped
     ports:
       - "3000:3000"
+    volumes:
+      - jellybot-data:/data
     environment:
       DISCORD_TOKEN: ${DISCORD_TOKEN}
       DISCORD_CLIENT_ID: ${DISCORD_CLIENT_ID}
@@ -65,7 +75,12 @@ services:
       JELLYFIN_USERNAME: ${JELLYFIN_USERNAME}
       PUBLIC_URL: ${PUBLIC_URL}
       SHARDS: ${SHARDS:-auto}
+
+volumes:
+  jellybot-data:
 ```
+
+The `jellybot-data` volume stores your bot settings, so keep it. To use a different host port, change only the left number in `ports`, for example `"3005:3000"`.
 
 | Variable | Value |
 |---|---|
@@ -85,6 +100,9 @@ Because the secrets live in Portainer's environment variables, none of them are 
 Open `PUBLIC_URL`, log in with Discord, pick a server, join a voice channel in Discord (or choose one in the panel), search for a song and press Add. Slash commands work in any server the bot is in.
 
 For HTTPS, put the panel behind a reverse proxy and set `PUBLIC_URL` to the https address. Update the Discord redirect to match.
+
+### Bot settings
+The Discord account that owns the bot application (or a member of its team) sees **Bot settings** in the avatar menu. Colours apply instantly to the panel and, within a few seconds, to Discord embeds. Logo and favicon are links to images (https). Other users do not see the settings option and the server refuses their changes.
 
 ## Run locally
 

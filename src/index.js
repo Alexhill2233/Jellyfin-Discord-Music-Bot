@@ -3,6 +3,7 @@ const crypto = require('node:crypto');
 const express = require('express');
 const { ShardingManager, ShardClientUtil, REST, Routes, SlashCommandBuilder } = require('discord.js');
 const jf = require('./jellyfin');
+const settings = require('./settings');
 const { DISCORD_TOKEN, DISCORD_CLIENT_ID, DISCORD_CLIENT_SECRET, PUBLIC_URL, SHARDS = 'auto' } = process.env;
 const manager = new ShardingManager(path.join(__dirname, 'shard.js'), {
   token: DISCORD_TOKEN, totalShards: SHARDS === 'auto' ? 'auto' : Number(SHARDS),
@@ -10,13 +11,16 @@ const manager = new ShardingManager(path.join(__dirname, 'shard.js'), {
 manager.on('shardCreate', s => console.log(`Shard ${s.id} starting`));
 
 const cmd = (name, text) => new SlashCommandBuilder().setName(name).setDescription(text);
-const named = (c, what) => c.addStringOption(o => o.setName('name').setDescription(what).setRequired(true));
+const named = (c, what) => c.addStringOption(o => o.setName('name').setDescription(what).setRequired(true).setAutocomplete(true));
 const commands = [
   named(cmd('play', 'Play a song'), 'Song'), named(cmd('playlist', 'Play a playlist'), 'Playlist'),
   cmd('volume', 'Set volume').addIntegerOption(o => o.setName('level').setDescription('0-150').setMinValue(0).setMaxValue(150).setRequired(true)),
   cmd('rewind', 'Rewind').addIntegerOption(o => o.setName('seconds').setDescription('Default 10').setMinValue(1)),
   cmd('skip', 'Next song'), cmd('previous', 'Previous song'), cmd('pause', 'Pause or resume'),
   cmd('stop', 'Stop and leave'), cmd('queue', 'Show queue'), cmd('nowplaying', 'Current song'),
+  cmd('loop', 'Set repeat mode').addStringOption(o => o.setName('mode').setDescription('Leave empty to cycle')
+    .addChoices({ name: 'Off', value: 'off' }, { name: 'Song', value: 'track' }, { name: 'Queue', value: 'queue' })),
+  cmd('clear', 'Clear the queue'), cmd('panel', 'Link to the web panel'),
 ].map(c => c.toJSON());
 
 const app = express();
@@ -76,9 +80,27 @@ const control = wrap(async (req, res) => {
 });
 app.get('/api/guild/:guild', control);
 app.post('/api/guild/:guild/:action', control);
+let owners = new Set();
+app.get('/api/me', (req, res) => {
+  const u = req.session.user;
+  res.json({
+    id: u.id, name: u.global_name || u.username, owner: owners.has(u.id), settings: settings.get(),
+    avatar: u.avatar ? `https://cdn.discordapp.com/avatars/${u.id}/${u.avatar}.png?size=64`
+      : `https://cdn.discordapp.com/embed/avatars/${Number((BigInt(u.id) >> 22n) % 6n)}.png`,
+  });
+});
+app.post('/api/settings', wrap(async (req, res) => {
+  if (!owners.has(req.session.user.id)) throw new Error('Only the bot owner can change settings');
+  res.json(settings.set(req.body || {}));
+}));
 app.use(express.static(path.join(__dirname, '..', 'public')));
 (async () => {
-  await new REST().setToken(DISCORD_TOKEN).put(Routes.applicationCommands(DISCORD_CLIENT_ID), { body: commands });
+  const rest = new REST().setToken(DISCORD_TOKEN);
+  await rest.put(Routes.applicationCommands(DISCORD_CLIENT_ID), { body: commands });
+  try {
+    const a = await rest.get(Routes.oauth2CurrentApplication());
+    owners = new Set([a.owner?.id, ...(a.team?.members || []).map(m => m.user.id)].filter(Boolean));
+  } catch (e) { console.error('Could not look up the bot owner:', e.message); }
   await manager.spawn();
   app.listen(3000, () => console.log('Panel on port 3000'));
 })().catch(e => { console.error(e); process.exit(1); });

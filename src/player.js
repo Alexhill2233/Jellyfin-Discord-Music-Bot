@@ -4,9 +4,9 @@ const jf = require('./jellyfin');
 const players = new Map();
 class Player {
   constructor(guild) {
-    Object.assign(this, { guild, queue: [], history: [], current: null, volume: 50, offset: 0 });
+    Object.assign(this, { guild, queue: [], history: [], current: null, volume: 50, offset: 0, loop: 'off' });
     this.audio = v.createAudioPlayer();
-    this.audio.on(v.AudioPlayerStatus.Idle, () => this.current && this.next());
+    this.audio.on(v.AudioPlayerStatus.Idle, () => this.current && this.next(true));
     this.audio.on('error', e => console.error('Playback:', e.message));
   }
   async connect(channelId) {
@@ -38,6 +38,7 @@ class Player {
     }
   }
   start(seconds = 0) {
+    clearTimeout(this.idle);
     if (this.pendingPause) { this.audio.off(v.AudioPlayerStatus.Playing, this.pendingPause); this.pendingPause = null; }
     this.ffmpeg?.kill('SIGKILL');
     this.offset = Math.max(0, Math.min(seconds, this.current.duration || seconds));
@@ -52,12 +53,17 @@ class Player {
     this.resource.volume.setVolume(this.volume / 100);
     this.audio.play(this.resource);
   }
-  next() {
-    if (this.current) this.history = [...this.history.slice(-49), this.current];
+  next(auto = false) {
+    if (auto && this.loop === 'track' && this.current) return this.start();
+    if (this.current) {
+      this.history = [...this.history.slice(-49), this.current];
+      if (this.loop === 'queue') this.queue.push(this.current);
+    }
     this.current = this.queue.shift() || null;
     if (this.current) return this.start();
     this.ffmpeg?.kill('SIGKILL');
     this.audio.stop(true);
+    this.idle = setTimeout(() => this.destroy(), 300000).unref(); // leave after 5 idle minutes
   }
   previous() {
     if (!this.history.length) return this.current && this.start();
@@ -65,13 +71,14 @@ class Player {
     this.current = this.history.pop();
     this.start();
   }
-  add(tracks) {
-    this.queue.push(...tracks);
+  add(tracks, next = false) {
+    next ? this.queue.unshift(...tracks) : this.queue.push(...tracks);
     if (!this.current) this.next();
   }
   get position() { return this.current ? this.offset + Math.floor((this.resource?.playbackDuration || 0) / 1000) : 0; }
   get paused() { return this.audio.state.status === v.AudioPlayerStatus.Paused; }
   destroy() {
+    clearTimeout(this.idle);
     this.queue = [];
     this.current = null;
     this.ffmpeg?.kill('SIGKILL');
@@ -81,3 +88,4 @@ class Player {
   }
 }
 module.exports = guild => players.get(guild.id) || players.set(guild.id, new Player(guild)).get(guild.id);
+module.exports.all = players;

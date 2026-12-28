@@ -26,7 +26,7 @@ const items = async p => (await api('/Items', { userId: await user(), Recursive:
 module.exports = {
   AUTH,
   streamUrl: id => `${BASE}/Audio/${encodeURIComponent(id)}/stream?static=true`,
-  search: async q => (await items({ searchTerm: q, IncludeItemTypes: 'Audio', Limit: 25 })).map(track),
+  search: async (q, limit = 25) => (await items({ searchTerm: q, IncludeItemTypes: 'Audio', Limit: limit })).map(track),
   item: async id => (await items({ Ids: id, IncludeItemTypes: 'Audio' })).map(track),
   playlists: async () => (await items({ IncludeItemTypes: 'Playlist' })).map(p => ({ id: p.Id, name: p.Name })),
   playlistTracks: async id => (await api(`/Playlists/${encodeURIComponent(id)}/Items`, { userId: await user() }))

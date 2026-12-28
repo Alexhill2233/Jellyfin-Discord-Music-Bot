@@ -5,6 +5,8 @@ COPY package.json ./
 RUN npm install --omit=dev
 COPY src ./src
 COPY public ./public
+ENV DATA_DIR=/data
+RUN mkdir -p /data && chown node:node /data
 USER node
 EXPOSE 3000
 CMD ["node", "src/index.js"]
