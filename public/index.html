@@ -1,0 +1,84 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Jellybot</title>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#eef0fa,#17142b);--panel:light-dark(#fff,#221e3d);--ink:light-dark(#1d1940,#eeecff)}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Trebuchet MS",system-ui,sans-serif}
+header,main{max-width:1000px;margin:auto;padding:16px}
+header,.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-block:8px}
+h1{margin:0 auto 0 0}
+button,select,input{font:inherit;color:inherit;background:var(--panel);border:1px solid #7b5cd6;border-radius:8px;padding:6px 12px}
+button{cursor:pointer}input[type=range]{flex:1;padding:0;accent-color:#00a4dc}
+#now{display:flex;gap:24px;flex-wrap:wrap;background:linear-gradient(120deg,#7b5cd633,#00a4dc33);border-radius:24px;padding:24px}
+#art{width:200px;height:200px;object-fit:cover;border-radius:50%;background:var(--panel)}
+#now>div{flex:1;min-width:240px}#title{font-size:1.8rem;margin:0}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:24px}
+ul{padding:0}li{display:flex;gap:8px;justify-content:space-between;align-items:center;padding:4px 0}
+</style></head><body>
+<header><h1>Jellybot</h1><select id="guild" aria-label="Server"></select><select id="channel" aria-label="Voice channel"></select><a href="/logout">Log out</a></header>
+<main><p id="msg" role="status"></p>
+<section id="now"><img id="art" alt=""><div><p id="title">Nothing playing</p><p id="artist"></p>
+<div class="row"><input id="seek" type="range" aria-label="Position"><span id="time"></span></div>
+<div class="row"><button data-a="previous">Previous</button><button data-a="seek" data-by="-10">Back 10s</button><button data-a="pause" id="pause">Pause</button><button data-a="seek" data-by="10">Forward 10s</button><button data-a="skip">Skip</button><button data-a="stop">Stop</button></div>
+<div class="row"><label for="vol">Volume</label><input id="vol" type="range" max="150"></div></div></section>
+<div class="cols">
+<section><h2>Add songs</h2><form id="search" class="row"><input id="q" placeholder="Song name" required><button>Search</button></form><ul id="results"></ul></section>
+<section><h2>Queue</h2><div class="row"><button data-a="shuffle">Shuffle</button><button id="save">Save as playlist</button></div><ul id="queue"></ul></section>
+<section><h2>Playlists</h2><ul id="lists"></ul></section>
+</div></main>
+<script>
+const $ = id => document.getElementById(id);
+const time = s => Math.floor(s/60) + ':' + String(s%60).padStart(2,'0');
+async function api(path, body) {
+  const r = await fetch('/api/' + path, body && {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body)});
+  if (r.status === 401) return new Promise(() => { location.href = '/login'; });
+  const data = await r.json();
+  if (!r.ok) { $('msg').textContent = data.error; throw new Error(data.error); }
+  return data;
+}
+function row(text, label, fn) {
+  const li = document.createElement('li'), span = document.createElement('span'), b = document.createElement('button');
+  span.textContent = text; b.textContent = label; b.onclick = fn; li.append(span, b); return li;
+}
+let last = '';
+function show(s, guild) {
+  if (guild !== $('guild').value) return;
+  const t = s.current, art = t ? t.art : '';
+  $('title').textContent = t ? t.title : 'Nothing playing';
+  $('artist').textContent = t ? t.artist : 'Search for a song to start.';
+  if ($('art').dataset.src !== art) { $('art').dataset.src = art; art ? $('art').src = art : $('art').removeAttribute('src'); }
+  $('pause').textContent = s.paused ? 'Resume' : 'Pause';
+  $('time').textContent = t ? time(s.position) + ' / ' + time(t.duration) : '';
+  if (document.activeElement !== $('seek')) { $('seek').max = t ? t.duration : 0; $('seek').value = s.position; }
+  if (document.activeElement !== $('vol')) $('vol').value = s.volume;
+  const channels = JSON.stringify(s.channels);
+  if ($('channel').dataset.list !== channels) {
+    $('channel').dataset.list = channels;
+    $('channel').replaceChildren(new Option('My current channel', ''), ...s.channels.map(c => new Option(c.name, c.id)));
+    $('channel').value = s.channelId || '';
+  }
+  const q = JSON.stringify(s.queue);
+  if (q !== last) { last = q; $('queue').replaceChildren(...s.queue.map((x,i) => row(x.title + ', ' + x.artist, 'Remove', () => act('remove', {index:i})))); }
+}
+async function act(action, body = {}) {
+  const g = $('guild').value; $('msg').textContent = '';
+  show(await api(`guild/${g}/${action}`, {channelId: $('channel').value, ...body}), g);
+}
+const refresh = async () => { const g = $('guild').value; if (g) show(await api('guild/' + g), g); };
+document.querySelectorAll('[data-a]').forEach(b => b.onclick = () => act(b.dataset.a, b.dataset.by ? {by:+b.dataset.by} : {}));
+$('seek').onchange = e => { act('seek', {to:+e.target.value}); e.target.blur(); };
+$('vol').onchange = e => { act('volume', {value:+e.target.value}); e.target.blur(); };
+$('channel').onchange = e => e.target.value && act('join');
+$('guild').onchange = () => { $('channel').dataset.list = ''; $('channel').replaceChildren(); last = ''; refresh(); };
+const lists = async () => $('lists').replaceChildren(...(await api('playlists')).map(p => row(p.name, 'Play', () => act('playlist', {id:p.id}))));
+$('save').onclick = async () => { const name = prompt('Playlist name'); if (name) { await act('save', {name}); lists(); } };
+$('search').onsubmit = async e => {
+  e.preventDefault();
+  const found = await api('search?q=' + encodeURIComponent($('q').value));
+  $('results').replaceChildren(...found.map(t => row(t.title + ', ' + t.artist, 'Add', () => act('add', {id:t.id}))));
+  if (!found.length) $('results').textContent = 'No songs found. Try another word.';
+};
+(async () => {
+  $('guild').append(...(await api('guilds')).map(g => new Option(g.name, g.id)));
+  lists(); refresh();
+  setInterval(() => refresh().catch(() => {}), 2000);
+})();
+</script></body></html>

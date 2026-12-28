@@ -1,0 +1,16 @@
+# Local build. For Portainer, use the compose file in README.md instead.
+services:
+  jellybot:
+    build: .
+    image: jellybot:latest
+    restart: unless-stopped
+    ports: ["3000:3000"]
+    environment:
+      DISCORD_TOKEN: ${DISCORD_TOKEN}
+      DISCORD_CLIENT_ID: ${DISCORD_CLIENT_ID}
+      DISCORD_CLIENT_SECRET: ${DISCORD_CLIENT_SECRET}
+      JELLYFIN_URL: ${JELLYFIN_URL}
+      JELLYFIN_API_KEY: ${JELLYFIN_API_KEY}
+      JELLYFIN_USERNAME: ${JELLYFIN_USERNAME}
+      PUBLIC_URL: ${PUBLIC_URL}
+      SHARDS: ${SHARDS:-auto}

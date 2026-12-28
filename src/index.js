@@ -1,0 +1,84 @@
+const path = require('node:path');
+const crypto = require('node:crypto');
+const express = require('express');
+const { ShardingManager, ShardClientUtil, REST, Routes, SlashCommandBuilder } = require('discord.js');
+const jf = require('./jellyfin');
+const { DISCORD_TOKEN, DISCORD_CLIENT_ID, DISCORD_CLIENT_SECRET, PUBLIC_URL, SHARDS = 'auto' } = process.env;
+const manager = new ShardingManager(path.join(__dirname, 'shard.js'), {
+  token: DISCORD_TOKEN, totalShards: SHARDS === 'auto' ? 'auto' : Number(SHARDS),
+});
+manager.on('shardCreate', s => console.log(`Shard ${s.id} starting`));
+
+const cmd = (name, text) => new SlashCommandBuilder().setName(name).setDescription(text);
+const named = (c, what) => c.addStringOption(o => o.setName('name').setDescription(what).setRequired(true));
+const commands = [
+  named(cmd('play', 'Play a song'), 'Song'), named(cmd('playlist', 'Play a playlist'), 'Playlist'),
+  cmd('volume', 'Set volume').addIntegerOption(o => o.setName('level').setDescription('0-150').setMinValue(0).setMaxValue(150).setRequired(true)),
+  cmd('rewind', 'Rewind').addIntegerOption(o => o.setName('seconds').setDescription('Default 10').setMinValue(1)),
+  cmd('skip', 'Next song'), cmd('previous', 'Previous song'), cmd('pause', 'Pause or resume'),
+  cmd('stop', 'Stop and leave'), cmd('queue', 'Show queue'), cmd('nowplaying', 'Current song'),
+].map(c => c.toJSON());
+
+const app = express();
+const sessions = new Map();
+const base = (PUBLIC_URL || '').replace(/\/$/, '');
+const redirect = `${base}/callback`;
+const cookie = (req, name) => req.headers.cookie?.match(new RegExp(`(?:^|; )${name}=([^;]+)`))?.[1];
+const opts = maxAge => ({ httpOnly: true, sameSite: 'lax', secure: base.startsWith('https'), maxAge });
+const wrap = fn => (req, res) => fn(req, res).catch(e => res.status(400).json({ error: e.message }));
+app.use(express.json());
+app.get('/login', (req, res) => {
+  const state = crypto.randomUUID();
+  res.cookie('state', state, opts(600000));
+  res.redirect(`https://discord.com/oauth2/authorize?${new URLSearchParams({
+    client_id: DISCORD_CLIENT_ID, response_type: 'code', scope: 'identify guilds', redirect_uri: redirect, state })}`);
+});
+app.get('/callback', wrap(async (req, res) => {
+  if (!req.query.state || req.query.state !== cookie(req, 'state')) throw new Error('Login expired, try again');
+  const token = await (await fetch('https://discord.com/api/oauth2/token', {
+    method: 'POST',
+    body: new URLSearchParams({ client_id: DISCORD_CLIENT_ID, client_secret: DISCORD_CLIENT_SECRET,
+      grant_type: 'authorization_code', code: req.query.code, redirect_uri: redirect }),
+  })).json();
+  const get = async p => {
+    const r = await fetch(`https://discord.com/api${p}`, { headers: { Authorization: `Bearer ${token.access_token}` } });
+    if (!r.ok) throw new Error('Discord login failed');
+    return r.json();
+  };
+  const [user, guilds] = await Promise.all([get('/users/@me'), get('/users/@me/guilds')]);
+  const sid = crypto.randomUUID();
+  sessions.set(sid, { user, guilds, expires: Date.now() + 86400000 });
+  res.cookie('sid', sid, opts(86400000)).redirect('/');
+}));
+app.get('/logout', (req, res) => { sessions.delete(cookie(req, 'sid')); res.redirect('/'); });
+app.use('/api', (req, res, next) => {
+  req.session = sessions.get(cookie(req, 'sid'));
+  if (!req.session || req.session.expires < Date.now()) return res.status(401).json({ error: 'Log in' });
+  next();
+});
+// Only people who share a server with the bot may browse the library
+const shared = async session => {
+  const ids = new Set((await manager.broadcastEval(c => [...c.guilds.cache.keys()])).flat());
+  const list = session.guilds.filter(g => ids.has(g.id)).map(g => ({ id: g.id, name: g.name }));
+  if (!list.length) throw new Error('You do not share a server with the bot');
+  return list;
+};
+app.get('/api/guilds', wrap(async (req, res) => res.json(await shared(req.session))));
+app.get('/api/search', wrap(async (req, res) => { await shared(req.session); res.json(await jf.search(String(req.query.q || ''))); }));
+app.get('/api/playlists', wrap(async (req, res) => { await shared(req.session); res.json(await jf.playlists()); }));
+const control = wrap(async (req, res) => {
+  const { guild, action = 'state' } = req.params;
+  if (!req.session.guilds.some(g => g.id === guild)) throw new Error('Not your server');
+  res.json(await manager.broadcastEval((c, x) => c.run(x.guild, x.action, x.args, x.user), {
+    shard: ShardClientUtil.shardIdForGuildId(guild, manager.totalShards),
+    context: { guild, action, args: req.body || {}, user: req.session.user.id },
+  }));
+});
+app.get('/api/guild/:guild', control);
+app.post('/api/guild/:guild/:action', control);
+app.use(express.static(path.join(__dirname, '..', 'public')));
+(async () => {
+  await new REST().setToken(DISCORD_TOKEN).put(Routes.applicationCommands(DISCORD_CLIENT_ID), { body: commands });
+  await manager.spawn();
+  app.listen(3000, () => console.log('Panel on port 3000'));
+})().catch(e => { console.error(e); process.exit(1); });

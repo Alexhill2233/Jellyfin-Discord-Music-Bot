@@ -1,0 +1,104 @@
+# Jellybot
+
+Repository: https://github.com/Alexhill2233/Jellyfin-Discord-Music-Bot
+
+A Discord music bot that plays music from your own [Jellyfin](https://jellyfin.org) server, with a full web control panel. Built with discord.js, sharded, and packaged for Docker and Portainer.
+
+## Features
+
+**Web panel**
+- Log in with Discord; you only see servers you share with the bot
+- Server selector and voice channel selector (only channels you can join)
+- Now playing with album art, progress and a seekable position bar
+- Previous, skip, rewind 10s, forward 10s, pause/resume and stop
+- Volume control (0 to 150%)
+- Search your Jellyfin library and add songs to the queue
+- Queue view with remove and shuffle
+- Browse and play Jellyfin playlists, and save the current queue as a new playlist
+- Live updates every 2 seconds, light and dark theme
+
+**Discord slash commands**
+`/play`, `/playlist`, `/skip`, `/previous`, `/rewind`, `/pause`, `/volume`, `/stop`, `/queue`, `/nowplaying`
+
+**Bot**
+- Sharding via `ShardingManager`, so one deployment can serve many servers at once
+- Separate queue, volume and voice connection per server
+- Streams straight from Jellyfin through ffmpeg, with auto-reconnect
+- Supports Discord's current voice encryption (DAVE)
+- Runs as a single Docker container, multi-arch image (amd64 and arm64)
+
+**Not included:** repeat/loop, autoplay, lyrics. Queues and web logins are kept in memory and reset when the container restarts.
+
+## Setup
+
+### 1. Create the Discord application
+1. Go to the [Discord Developer Portal](https://discord.com/developers/applications) and create an application.
+2. **Bot** tab: reset and copy the **token**.
+3. **OAuth2** tab: copy the **Client ID** and **Client Secret**.
+4. **OAuth2 > Redirects**: add `PUBLIC_URL/callback` (for example `http://192.168.1.50:3000/callback`). It must match your `PUBLIC_URL` exactly.
+5. Invite the bot, replacing `CLIENT_ID`:
+   `https://discord.com/oauth2/authorize?client_id=CLIENT_ID&scope=bot+applications.commands&permissions=3146752`
+
+### 2. Prepare Jellyfin
+Dashboard > API Keys > create a key. Note the username of the Jellyfin user whose library and playlists the bot should use (a dedicated music user is a good idea).
+
+### 3. Get the image
+The included GitHub Action builds and publishes `ghcr.io/alexhill2233/jellyfin-discord-music-bot:latest` on every push to `main`. After the first run, open the package on GitHub (Packages > jellyfin-discord-music-bot > Package settings) and set it to **Public**, so Portainer can pull it without logging in.
+
+### 4. Deploy in Portainer
+Stacks > Add stack > Web editor, paste this, then fill in the **Environment variables** section below the editor:
+
+```yaml
+services:
+  jellybot:
+    image: ghcr.io/alexhill2233/jellyfin-discord-music-bot:latest
+    container_name: jellybot
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    environment:
+      DISCORD_TOKEN: ${DISCORD_TOKEN}
+      DISCORD_CLIENT_ID: ${DISCORD_CLIENT_ID}
+      DISCORD_CLIENT_SECRET: ${DISCORD_CLIENT_SECRET}
+      JELLYFIN_URL: ${JELLYFIN_URL}
+      JELLYFIN_API_KEY: ${JELLYFIN_API_KEY}
+      JELLYFIN_USERNAME: ${JELLYFIN_USERNAME}
+      PUBLIC_URL: ${PUBLIC_URL}
+      SHARDS: ${SHARDS:-auto}
+```
+
+| Variable | Value |
+|---|---|
+| `DISCORD_TOKEN` | Bot token |
+| `DISCORD_CLIENT_ID` / `DISCORD_CLIENT_SECRET` | From the OAuth2 tab |
+| `JELLYFIN_URL` | Your Jellyfin address, for example `https://jellyfin.example.com` |
+| `JELLYFIN_API_KEY` | Jellyfin API key |
+| `JELLYFIN_USERNAME` | Jellyfin user to use |
+| `PUBLIC_URL` | Address you open the panel at, for example `https://music.example.com` |
+| `SHARDS` | `auto` (default) or a number |
+
+Because the secrets live in Portainer's environment variables, none of them are stored in the compose file or the repo.
+
+**No GitHub image?** Use "Repository" instead of "Web editor" in Portainer, point it at this repo and keep `docker-compose.yml`, which builds the image on the host.
+
+### 5. Use it
+Open `PUBLIC_URL`, log in with Discord, pick a server, join a voice channel in Discord (or choose one in the panel), search for a song and press Add. Slash commands work in any server the bot is in.
+
+For HTTPS, put the panel behind a reverse proxy and set `PUBLIC_URL` to the https address. Update the Discord redirect to match.
+
+## Run locally
+
+```bash
+cp .env.example .env   # fill it in
+docker compose up -d --build
+docker compose logs -f
+```
+
+## Troubleshooting
+- **Login says redirect mismatch:** the Discord redirect and `PUBLIC_URL` must match exactly.
+- **Bot joins but is silent:** check the logs for ffmpeg errors, and that the container can reach `JELLYFIN_URL`.
+- **"JELLYFIN_USERNAME does not match a user":** check the spelling against the Jellyfin user list.
+- **Slash commands missing:** they register at startup and can take a few minutes to appear. Re-invite the bot with the link above if needed.
+
+## Security notes
+Anyone who shares a server with the bot can use the panel, browse the chosen Jellyfin user's music and save playlists. Only invite it to servers you trust. Never commit a `.env` file; it is already in `.gitignore`.
