@@ -1,6 +1,4 @@
-# Jellybot
-
-Repository: https://github.com/Alexhill2233/Jellyfin-Discord-Music-Bot
+# Jellyfin Discord Music Bot
 
 A Discord music bot that plays music from your own [Jellyfin](https://jellyfin.org) server, with a full web control panel. Built with discord.js, sharded, and packaged for Docker and Portainer.
 
@@ -119,4 +117,4 @@ docker compose logs -f
 - **Slash commands missing:** they register at startup and can take a few minutes to appear. Re-invite the bot with the link above if needed.
 
 ## Security notes
-Anyone who shares a server with the bot can use the panel, browse the chosen Jellyfin user's music and save playlists. Only invite it to servers you trust. Never commit a `.env` file; it is already in `.gitignore`.
+Anyone who shares a server with the bot can use the panel, browse the chosen Jellyfin user's music and save playlists. Only invite it to servers you trust.
