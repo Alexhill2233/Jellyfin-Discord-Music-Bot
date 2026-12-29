@@ -1,32 +1,41 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Jellybot</title><link rel="icon" id="fav" href="data:,">
 <style>
-:root{color-scheme:light dark;--accent:#7b5cd6;--bg:light-dark(#f3f2fa,#0f0e1a);--card:light-dark(#fffffff0,#1a1830e6);--line:light-dark(#0000001a,#ffffff1c);--ink:light-dark(#1b1a2e,#f1f0fb);--dim:light-dark(#6a6880,#a4a2bd);--soft:color-mix(in srgb,var(--accent) 16%,transparent);--r:20px}
-*{box-sizing:border-box}
+:root{color-scheme:light dark;--accent:#7b5cd6;--bd:#0f0e1a;--bl:#f3f2fa;--bg:light-dark(var(--bl),var(--bd));--card:light-dark(#ffffffeb,color-mix(in srgb,var(--bd),#fff 9%));--line:light-dark(#0000001a,#ffffff1c);--ink:light-dark(#1b1a2e,#f1f0fb);--dim:light-dark(#6a6880,#a4a2bd);--soft:color-mix(in srgb,var(--accent) 16%,transparent);--r:20px}
+*{box-sizing:border-box}[hidden]{display:none!important}
 body{margin:0;min-height:100vh;background:var(--bg);color:var(--ink);font:15px/1.5 ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 #bg{position:fixed;inset:-40px;z-index:-1;background:radial-gradient(60% 50% at 15% 0%,color-mix(in srgb,var(--accent) 35%,transparent),transparent),var(--art,none) center/cover;filter:blur(70px) saturate(1.3);opacity:.5;transition:background .6s}
-header{position:sticky;top:0;z-index:5;display:flex;gap:10px;align-items:center;padding:12px clamp(12px,4vw,32px);backdrop-filter:blur(18px);background:color-mix(in srgb,var(--bg) 70%,transparent);border-bottom:1px solid var(--line)}
-.brand{display:flex;gap:10px;align-items:center;margin-right:auto;font-weight:700;font-size:1.15rem}
-.brand img{width:32px;height:32px;border-radius:9px;object-fit:cover}
+#side{position:fixed;inset:0 auto 0 0;width:230px;padding:22px 14px;border-right:1px solid var(--line);background:color-mix(in srgb,var(--bg) 82%,transparent);backdrop-filter:blur(18px);z-index:6;display:flex;flex-direction:column;gap:18px}
+.brand{display:flex;gap:10px;align-items:center;font-weight:750;font-size:1.2rem;padding:0 8px 14px;border-bottom:1px solid var(--line)}
+.brand img{width:34px;height:34px;border-radius:10px;object-fit:cover}
+nav{display:grid;gap:4px}
+nav button{display:flex;gap:12px;align-items:center;width:100%;text-align:left;border:0;background:none;padding:11px 14px;border-radius:14px;color:var(--dim);font-weight:600}
+nav button.on{background:var(--soft);color:var(--ink);box-shadow:inset 3px 0 0 var(--accent)}
+nav svg{width:20px;height:20px;flex:none}
+#shell{margin-left:230px}
+header{position:sticky;top:0;z-index:5;display:flex;gap:10px;align-items:center;padding:14px clamp(14px,3vw,32px);backdrop-filter:blur(18px);background:color-mix(in srgb,var(--bg) 70%,transparent)}
+header>div:first-child{margin-right:auto}header small{color:var(--dim)}h1{margin:0;font-size:1.7rem;line-height:1.2}
 select,input,button,textarea{font:inherit;color:inherit}
-select,input[type=text],input[type=url],input[type=search]{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px 12px;min-width:0;max-width:200px}
+select,input[type=text],input[type=url],input[type=number],input[type=search]{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px 12px;min-width:0;max-width:200px}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-button{cursor:pointer;border:1px solid var(--line);background:var(--card);border-radius:12px;padding:8px 14px;transition:transform .1s,background .15s}
-button:hover{background:var(--soft)}button:active{transform:scale(.96)}
-button.primary{background:var(--accent);border-color:transparent;color:#fff}
-button.primary:hover{background:color-mix(in srgb,var(--accent) 85%,#000)}
+button,.btn{cursor:pointer;border:1px solid var(--line);background:var(--card);border-radius:12px;padding:8px 14px;transition:transform .1s,background .15s;text-decoration:none;color:inherit;display:inline-block}
+button:hover,.btn:hover{background:var(--soft)}button:active{transform:scale(.96)}
+.primary{background:var(--accent)!important;border-color:transparent;color:#fff}
 .ic{display:grid;place-items:center;width:44px;height:44px;padding:0;border-radius:50%}
 .ic svg{width:22px;height:22px;fill:currentColor}.ic.big{width:62px;height:62px;background:var(--accent);color:#fff;border:0}
 .ic.big svg{width:28px;height:28px}.ic.on{background:var(--accent);color:#fff}
 .me{position:relative}#avatar{padding:0;width:40px;height:40px;border-radius:50%;overflow:hidden;border:2px solid var(--accent)}
 #avatar img{width:100%;height:100%;display:block}
-#menu{position:absolute;right:0;top:50px;min-width:200px;padding:8px;background:var(--bg);border:1px solid var(--line);border-radius:16px;box-shadow:0 20px 50px #0006;display:grid;gap:4px}
-#menu[hidden]{display:none}#menu p{margin:6px 10px;font-weight:600}
+#menu{position:absolute;right:0;top:50px;min-width:210px;padding:8px;background:var(--bg);border:1px solid var(--line);border-radius:16px;box-shadow:0 20px 50px #0006;display:grid;gap:4px}
+#menu p{margin:6px 10px;font-weight:600}#menu label{display:grid;gap:2px;padding:4px 10px;color:var(--dim);font-size:.8rem}#menu select{max-width:none}
 #menu button,#menu a{display:block;text-align:left;border:0;background:none;padding:8px 10px;border-radius:10px;color:inherit;text-decoration:none}
 #menu button:hover,#menu a:hover{background:var(--soft)}
-main{max-width:1100px;margin:0 auto;padding:24px clamp(12px,4vw,32px) 64px;display:grid;gap:20px}
+main{max-width:1100px;margin:0 auto;padding:8px clamp(14px,3vw,32px) 64px}
+.page{display:grid;gap:20px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:20px;box-shadow:0 10px 40px #0000001a;backdrop-filter:blur(14px)}
-h2{margin:0 0 12px;font-size:1rem;letter-spacing:.04em;text-transform:uppercase;color:var(--dim)}
+.hero{border-radius:var(--r);padding:28px 32px;color:#fff;background:linear-gradient(120deg,var(--accent),color-mix(in srgb,var(--accent) 40%,#000))}
+.hero h2{margin:0 0 6px;font-size:1.8rem;color:#fff;text-transform:none;letter-spacing:0}.hero p{margin:0;opacity:.9;max-width:560px}
+h2,h3{margin:0 0 12px;font-size:1rem;letter-spacing:.04em;text-transform:uppercase;color:var(--dim)}
 #now{display:grid;grid-template-columns:240px 1fr;gap:28px;align-items:center}
 #art{width:240px;height:240px;border-radius:18px;object-fit:cover;background:var(--soft);box-shadow:0 20px 50px #0005}
 #title{font-size:clamp(1.4rem,3vw,2rem);font-weight:750;line-height:1.2;margin:0}#artist{color:var(--dim);margin:4px 0 16px}
@@ -34,27 +43,45 @@ h2{margin:0 0 12px;font-size:1rem;letter-spacing:.04em;text-transform:uppercase;
 input[type=range]{flex:1;accent-color:var(--accent);min-width:120px;height:6px}
 .time{font-variant-numeric:tabular-nums;color:var(--dim);font-size:.85rem;min-width:84px;text-align:right}
 .grid{display:grid;grid-template-columns:1fr 1fr;gap:20px}
-.tabs{display:flex;gap:6px;margin-bottom:12px}.tabs button{border-radius:999px;padding:6px 16px}.tabs .on{background:var(--accent);color:#fff;border-color:transparent}
+.chips{display:flex;gap:8px;flex-wrap:wrap}.chip{border-radius:999px;padding:6px 14px}.chip.on,.tabs .on{background:var(--accent);color:#fff;border-color:transparent}
+.tabs{display:flex;gap:6px;margin-bottom:12px}.tabs button{border-radius:999px;padding:6px 16px}
 ul{list-style:none;margin:0;padding:0;display:grid;gap:4px;max-height:430px;overflow:auto}
 li{display:flex;gap:12px;align-items:center;padding:6px;border-radius:12px}li:hover{background:var(--soft)}
 li img,li .ph{width:44px;height:44px;border-radius:10px;object-fit:cover;flex:none;background:var(--soft)}
 li .t{flex:1;min-width:0}li .t b,li .t span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}li .t span{color:var(--dim);font-size:.85rem}
 li button{padding:5px 10px;font-size:.85rem}.empty{color:var(--dim);padding:12px 6px}
+.svgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:16px}
+.sv{border-radius:18px;overflow:hidden;background:var(--card);border:1px solid var(--line);text-align:center;padding-bottom:16px}
+.sv .top{height:80px;position:relative;overflow:hidden;background:linear-gradient(135deg,var(--accent),color-mix(in srgb,var(--accent) 40%,#000))}
+.sv .bgi{position:absolute;inset:-20px;background-size:cover;background-position:center;filter:blur(14px);opacity:.75}
+.sv .ico{width:64px;height:64px;border-radius:50%;margin-top:-32px;border:3px solid var(--card);position:relative;display:inline-grid;place-items:center;background:var(--soft);font-weight:700;object-fit:cover}
+.sv b{display:block;margin:6px 10px 10px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:16px}
+.tile{padding:18px;border-radius:18px;border:1px solid var(--line);background:linear-gradient(135deg,var(--soft),transparent)}
+.tile span{color:var(--dim);font-size:.85rem}.tile b{display:block;font-size:1.9rem;line-height:1.3;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.chart{display:flex;align-items:flex-end;gap:6px;height:150px}.chart div{flex:1;background:var(--accent);border-radius:6px 6px 0 0;min-height:3px;opacity:.85}
+.help p,.help li{color:var(--dim)}.help code{background:var(--soft);padding:1px 6px;border-radius:6px;color:var(--ink)}
+table{width:100%;border-collapse:collapse}td{padding:7px 8px;border-top:1px solid var(--line);vertical-align:top}td:first-child{white-space:nowrap}
 #msg{position:fixed;left:50%;bottom:24px;transform:translate(-50%,20px);background:#e5484d;color:#fff;padding:10px 18px;border-radius:14px;opacity:0;pointer-events:none;transition:.25s;z-index:20}
 #msg.show{opacity:1;transform:translate(-50%,0)}
-dialog{border:1px solid var(--line);border-radius:var(--r);background:var(--bg);color:var(--ink);padding:24px;width:min(440px,92vw)}
+dialog{border:1px solid var(--line);border-radius:var(--r);background:var(--bg);color:var(--ink);padding:24px;width:min(560px,94vw);max-height:88vh;overflow:auto}
 dialog::backdrop{background:#0008;backdrop-filter:blur(4px)}
-dialog label{display:grid;gap:4px;margin:12px 0;color:var(--dim);font-size:.85rem}dialog input{max-width:none;width:100%}
-dialog input[type=color]{height:42px;padding:3px}.pair{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-@media(max-width:760px){#now{grid-template-columns:1fr;justify-items:center;text-align:center}.grid{grid-template-columns:1fr}#art{width:200px;height:200px}.row{justify-content:center}select{max-width:120px}}
+dialog label{display:grid;gap:4px;margin:10px 0;color:var(--dim);font-size:.85rem}dialog input,dialog select{max-width:none;width:100%}
+dialog input[type=color]{height:42px;padding:3px}.pair{display:grid;grid-template-columns:1fr 1fr;gap:12px}dialog h3{margin-top:20px}
+@media(max-width:860px){#side{inset:auto 0 0 0;width:auto;flex-direction:row;padding:6px;border-right:0;border-top:1px solid var(--line)}.brand{display:none}nav{display:flex;width:100%}nav button{flex-direction:column;gap:2px;font-size:.72rem;padding:6px;align-items:center;justify-content:center}#shell{margin:0 0 72px}#now{grid-template-columns:1fr;justify-items:center;text-align:center}.grid{grid-template-columns:1fr}#art{width:200px;height:200px}.row{justify-content:center}select{max-width:130px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style></head><body><div id="bg"></div>
-<header><div class="brand"><img id="logo" alt="" hidden><span id="name">Jellybot</span></div>
+<aside id="side"><div class="brand"><img id="logo" alt="" hidden><span id="name">Jellybot</span></div>
+<nav><button data-p="servers"></button><button data-p="player"></button><button data-p="stats"></button><button data-p="help"></button></nav></aside>
+<div id="shell"><header><div><small id="crumb">Pages / Servers</small><h1 id="ptitle">Servers</h1></div>
 <select id="guild" aria-label="Server"></select><select id="channel" aria-label="Voice channel"></select>
 <div class="me"><button id="avatar" aria-haspopup="menu" aria-label="Account menu"><img id="avimg" alt="" referrerpolicy="no-referrer"></button>
-<div id="menu" role="menu" hidden><p id="uname"></p><button id="open-settings" hidden>Bot settings</button><a href="/logout">Log out</a></div></div></header>
+<div id="menu" role="menu" hidden><p id="uname"></p><label>Theme<select id="theme"></select></label><button id="open-settings" hidden>Bot settings</button><a href="/logout">Log out</a></div></div></header>
 <main>
-<section id="now" class="card"><img id="art" alt="Album art"><div style="width:100%">
+<section id="p-servers" class="page" hidden><div class="hero"><h2>Choose a server</h2><p>Open the player for a server Jellybot is already in, or invite it to one of yours.</p></div>
+<div><h3>Servers with the bot</h3><div class="svgrid" id="joined"></div></div><div><h3>Invite to more servers</h3><div class="svgrid" id="invitable"></div></div></section>
+<section id="p-player" class="page" hidden>
+<div id="now" class="card"><img id="art" alt="Album art"><div style="width:100%">
 <p id="title">Nothing playing</p><p id="artist">Search for a song to get started.</p>
 <div class="row"><input id="seek" type="range" min="0" aria-label="Position"><span class="time" id="time"></span></div>
 <div class="row center"><button class="ic" data-a="previous" data-i="prev" title="Previous" aria-label="Previous"></button>
@@ -65,21 +92,43 @@ dialog input[type=color]{height:42px;padding:3px}.pair{display:grid;grid-templat
 <button class="ic" data-a="stop" data-i="stop" title="Stop and leave" aria-label="Stop and leave"></button></div>
 <div class="row"><span class="ic" style="width:28px;height:28px" data-i="vol"></span><input id="vol" type="range" max="150" aria-label="Volume">
 <button class="ic" data-a="shuffle" data-i="shuffle" title="Shuffle queue" aria-label="Shuffle queue"></button>
-<button class="ic" data-a="loop" id="loop" data-i="loop" title="Repeat: off" aria-label="Repeat"></button></div></div></section>
+<button class="ic" data-a="loop" id="loop" data-i="loop" title="Repeat: off" aria-label="Repeat"></button></div></div></div>
+<div class="card"><h2>Audio effects</h2><div class="chips" id="fx"></div></div>
 <div class="grid">
 <section class="card"><div class="row" style="justify-content:space-between"><h2 style="margin:0">Queue <span id="qcount"></span></h2>
 <span class="row" style="margin:0"><button id="save">Save as playlist</button><button class="ic" data-a="clear" data-i="trash" title="Clear queue" aria-label="Clear queue" style="width:38px;height:38px"></button></span></div><ul id="queue"></ul></section>
 <section class="card"><div class="tabs"><button class="on" data-tab="find">Search</button><button data-tab="lists">Playlists</button></div>
 <div id="find"><form id="search" class="row" style="flex-wrap:nowrap"><input id="q" type="search" placeholder="Song, artist or album" required style="flex:1;max-width:none"><button class="primary">Search</button></form><ul id="results"></ul></div>
-<ul id="lists" hidden></ul></section></div></main>
+<ul id="lists" hidden></ul></section></div></section>
+<section id="p-stats" class="page" hidden><div class="hero"><h2>Server stats</h2><p>What this server has been listening to.</p></div>
+<div class="tiles" id="tiles"></div>
+<div class="card"><h2>Songs played, last 14 days</h2><div class="chart" id="chart"></div></div>
+<div class="grid"><section class="card"><h2>Top songs</h2><ul id="top-songs"></ul></section><section class="card"><h2>Top artists</h2><ul id="top-artists"></ul></section></div>
+<section class="card"><h2>Most active requesters</h2><ul id="top-users"></ul></section></section>
+<section id="p-help" class="page help" hidden><div class="hero"><h2>Help</h2><p>How Jellybot works and everything it can do.</p></div>
+<section class="card"><h2>How it works</h2><p>Jellybot streams music from your Jellyfin server straight into a Discord voice channel. Join a voice channel, then add songs with the slash commands or this panel. Every server has its own queue, volume, repeat mode and effects, and the panel is always in sync with Discord.</p>
+<ul><li>Audio is decoded by ffmpeg and sent to Discord as Opus, tuned for music at the bitrate set by the bot owner.</li><li>Discord caps quality at the voice channel's bitrate. To hear the best sound, raise it in the channel's settings (higher needs server boosts).</li><li>The bot leaves the channel after it has been idle for a while.</li></ul></section>
+<section class="card"><h2>Slash commands</h2><table id="cmds"></table></section>
+<section class="card"><h2>Audio effects</h2><table id="fxhelp"></table><p>Changing an effect restarts the song at the same spot. Nightcore and vaporwave cannot be combined.</p></section>
+<section class="card"><h2>Tips</h2><ul><li>Pick the server and page you want, and the panel remembers it when you refresh.</li><li>Use the <b>Next</b> button on a search result to queue a song right after the current one.</li><li>Only the bot owner sees Bot settings in the profile menu. Everyone can choose their own panel theme there.</li><li>Nothing playing? Check you are in a voice channel and that the bot can see and join it.</li></ul></section></section>
+</main></div>
 <dialog id="settings"><h2>Bot settings</h2>
-<label>Bot name<input id="s-name" type="text" maxlength="32"></label>
-<div class="pair"><label>Panel colour<input id="s-accent" type="color"></label><label>Embed colour<input id="s-embed" type="color"></label></div>
+<h3>Look</h3><label>Bot name<input id="s-name" type="text" maxlength="32"></label>
+<div class="pair"><label>Default panel theme<select id="s-theme"></select></label><label>Custom panel colour<input id="s-accent" type="color"></label></div>
+<div class="pair"><label>Embed colour<input id="s-embed" type="color"></label><span></span></div>
 <label>Logo link<input id="s-logo" type="url" placeholder="https://..."></label><label>Favicon link<input id="s-fav" type="url" placeholder="https://..."></label>
+<h3>Audio</h3><div class="pair"><label>Opus bitrate<select id="s-bitrate"><option value="64">64 kbps</option><option value="96">96 kbps</option><option value="128">128 kbps</option><option value="192">192 kbps</option><option value="256">256 kbps</option><option value="384">384 kbps (max)</option></select></label>
+<label>Default volume %<input id="s-vol" type="number" min="0" max="150"></label></div><label>Leave voice after idle (minutes)<input id="s-idle" type="number" min="1" max="60"></label>
+<h3>Discord status</h3><div class="pair"><label>Status mode<select id="s-status"><option value="rotate">Rotate song and text</option><option value="song">Song only</option><option value="custom">Custom text only</option></select></label>
+<label>Activity type<select id="s-stype"><option value="playing">Playing</option><option value="listening">Listening to</option><option value="watching">Watching</option><option value="competing">Competing in</option></select></label></div>
+<label>Status text (use {panel} and {servers})<input id="s-stext" type="text" maxlength="100"></label>
+<label>Presence<select id="s-presence"><option value="online">Online</option><option value="idle">Idle</option><option value="dnd">Do not disturb</option></select></label>
+<h3>Message titles</h3><div class="pair" id="s-msgs"></div>
 <div class="row" style="justify-content:flex-end"><button id="s-cancel">Cancel</button><button class="primary" id="s-save">Save</button></div></dialog>
 <div id="msg" role="status"></div>
 <script>
 const $ = id => document.getElementById(id);
+const store = { get: k => { try { return localStorage.getItem(k) || ''; } catch { return ''; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch {} } };
 const L = 'fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"';
 const T = n => `<text x="12" y="15.5" font-size="7" font-weight="700" text-anchor="middle" fill="currentColor" stroke="none">${n}</text>`;
 const I = {
@@ -88,13 +137,18 @@ const I = {
   stop:'<path d="M6 6h12v12H6z"/>', vol:`<path d="M3 9v6h4l5 4V5L7 9z"/><path d="M16 8.5a5 5 0 0 1 0 7" ${L}/>`,
   shuffle:`<path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5" ${L}/>`, loop:`<path d="M17 2l4 4-4 4M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4M21 13v2a3 3 0 0 1-3 3H3" ${L}/>`,
   trash:`<path d="M5 7h14M9 7V4h6v3M7 7l1 13h8l1-13" ${L}/>`,
+  servers:`<rect x="3" y="3" width="7" height="7" rx="2" ${L}/><rect x="14" y="3" width="7" height="7" rx="2" ${L}/><rect x="3" y="14" width="7" height="7" rx="2" ${L}/><rect x="14" y="14" width="7" height="7" rx="2" ${L}/>`,
+  player:`<path d="M9 18V5l12-2v13M9 18a3 3 0 1 1-3-3 3 3 0 0 1 3 3zM21 16a3 3 0 1 1-3-3 3 3 0 0 1 3 3z" ${L}/>`,
+  stats:`<path d="M4 20V10M10 20V4M16 20v-8M22 20H2" ${L}/>`, help:`<circle cx="12" cy="12" r="9" ${L}/><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 .9-1 1.7M12 17h.01" ${L}/>`,
 };
 const ic = n => `<svg viewBox="0 0 24 24" aria-hidden="true">${I[n]}</svg>`;
 document.querySelectorAll('[data-i]').forEach(b => b.innerHTML = ic(b.dataset.i));
+const TITLES = {servers:'Servers', player:'Player', stats:'Stats', help:'Help'};
+document.querySelectorAll('nav [data-p]').forEach(b => { b.innerHTML = ic(b.dataset.p) + '<span>' + TITLES[b.dataset.p] + '</span>'; b.onclick = () => go(b.dataset.p); });
 $('pause').innerHTML = ic('play');
 const time = s => Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
 let toastTimer;
-const toast = m => { $('msg').textContent = m; $('msg').classList.add('show'); clearTimeout(toastTimer); toastTimer = setTimeout(() => $('msg').classList.remove('show'), 4000); };
+const toast = (m, ok) => { $('msg').textContent = m; $('msg').style.background = ok ? '#2a9d6f' : ''; $('msg').classList.add('show'); clearTimeout(toastTimer); toastTimer = setTimeout(() => $('msg').classList.remove('show'), 4000); };
 async function api(path, body) {
   const r = await fetch('/api/' + path, body && {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body)});
   if (r.status === 401) return new Promise(() => { location.href = '/login'; });
@@ -110,16 +164,29 @@ function row(t, buttons) {
   buttons.forEach(([label, fn]) => { const x = document.createElement('button'); x.textContent = label; x.onclick = fn; li.append(x); });
   return li;
 }
-let settings = {}, last = '';
+const empty = text => Object.assign(document.createElement('li'), {className:'empty', textContent:text});
+/* themes */
+const THEMES = {aurora:['#7b5cd6','#0f0e1a','#f3f2fa'], midnight:['#3b82f6','#0a1020','#eef3fb'], sunset:['#f97316','#1a0f0c','#fbf1ec'], forest:['#22c55e','#0a1510','#edf7f0'], rose:['#ec4899','#1a0d15','#fbeff5']};
+let settings = {};
+function applyTheme() {
+  const t = THEMES[store.get('jb-theme') || settings.theme], st = document.documentElement.style;
+  st.setProperty('--accent', t ? t[0] : settings.accent); st.setProperty('--bd', t ? t[1] : '#0f0e1a'); st.setProperty('--bl', t ? t[2] : '#f3f2fa');
+}
 function brand(s) {
-  settings = s;
-  document.documentElement.style.setProperty('--accent', s.accent);
+  settings = s; applyTheme();
   $('name').textContent = s.name; document.title = s.name;
   $('logo').hidden = !s.logo; if (s.logo) $('logo').src = s.logo;
   $('fav').href = s.favicon || 'data:,';
 }
+$('theme').replaceChildren(new Option('Server default', ''), ...Object.keys(THEMES).map(k => new Option(k[0].toUpperCase() + k.slice(1), k)));
+$('theme').value = store.get('jb-theme');
+$('theme').onchange = e => { store.set('jb-theme', e.target.value); applyTheme(); };
+/* player */
+const EFFECTS = [['bassboost','Bass boost'],['treble','Treble'],['nightcore','Nightcore'],['vaporwave','Vaporwave'],['8d','8D audio'],['karaoke','Karaoke'],['normalise','Normalise'],['off','Reset']];
+$('fx').replaceChildren(...EFFECTS.map(([k, label]) => Object.assign(document.createElement('button'), {className:'chip', textContent:label, onclick: () => act('effect', {name:k}), id:'fx-' + k})));
+let guildId = store.get('jb-guild'), joined = [], current = '', last = '';
 function show(s, guild) {
-  if (guild !== $('guild').value) return;
+  if (guild !== guildId) return;
   const t = s.current, art = t ? t.art : '';
   $('title').textContent = t ? t.title : 'Nothing playing';
   $('artist').textContent = t ? t.artist : 'Search for a song to get started.';
@@ -130,6 +197,7 @@ function show(s, guild) {
   }
   $('pause').innerHTML = ic(t && !s.paused ? 'pause' : 'play');
   $('loop').classList.toggle('on', s.loop !== 'off'); $('loop').title = 'Repeat: ' + s.loop;
+  EFFECTS.forEach(([k]) => $('fx-' + k).classList.toggle('on', s.effects.includes(k)));
   $('time').textContent = t ? time(s.position) + ' / ' + time(t.duration) : '';
   if (document.activeElement !== $('seek')) { $('seek').max = t ? t.duration : 0; $('seek').value = s.position; }
   if (document.activeElement !== $('vol')) $('vol').value = s.volume;
@@ -141,55 +209,104 @@ function show(s, guild) {
   }
   $('qcount').textContent = s.queue.length ? '(' + s.queue.length + ')' : '';
   const q = JSON.stringify(s.queue);
-  if (q !== last) {
-    last = q;
-    $('queue').replaceChildren(...(s.queue.length ? s.queue.map((x, i) => row({...x, sub: x.artist + ' · ' + time(x.duration)}, [['Remove', () => act('remove', {index:i})]])) : [Object.assign(document.createElement('li'), {className:'empty', textContent:'The queue is empty.'})]));
-  }
+  if (q !== last) { last = q; $('queue').replaceChildren(...(s.queue.length ? s.queue.map((x, i) => row({...x, sub: x.artist + ' · ' + time(x.duration)}, [['Remove', () => act('remove', {index:i})]])) : [empty('The queue is empty.')])); }
 }
-async function act(action, body = {}) {
-  const g = $('guild').value;
-  show(await api(`guild/${g}/${action}`, {channelId: $('channel').value, ...body}), g);
-}
-const refresh = async () => { const g = $('guild').value; if (g) show(await api('guild/' + g), g); };
+async function act(action, body = {}) { const g = guildId; show(await api(`guild/${g}/${action}`, {channelId: $('channel').value, ...body}), g); }
+const refresh = async () => { if (guildId) show(await api('guild/' + guildId), guildId); };
 document.querySelectorAll('[data-a]').forEach(b => b.onclick = () => act(b.dataset.a, b.dataset.by ? {by:+b.dataset.by} : {}));
 $('seek').onchange = e => { act('seek', {to:+e.target.value}); e.target.blur(); };
 $('vol').onchange = e => { act('volume', {value:+e.target.value}); e.target.blur(); };
 $('channel').onchange = e => e.target.value && act('join');
-$('guild').onchange = () => { $('channel').dataset.list = ''; last = ''; refresh(); };
 document.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => {
   document.querySelectorAll('[data-tab]').forEach(x => x.classList.toggle('on', x === b));
   $('find').hidden = b.dataset.tab !== 'find'; $('lists').hidden = b.dataset.tab !== 'lists';
 });
 const lists = async () => $('lists').replaceChildren(...(await api('playlists')).map(p => row({title:p.name, sub:'Playlist'}, [['Play', () => act('playlist', {id:p.id})]])));
-$('save').onclick = async () => { const name = prompt('Playlist name'); if (name) { await act('save', {name}); toast('Saved to Jellyfin'); lists(); } };
+$('save').onclick = async () => { const name = prompt('Playlist name'); if (name) { await act('save', {name}); toast('Saved to Jellyfin', true); lists(); } };
 $('search').onsubmit = async e => {
   e.preventDefault();
   const found = await api('search?q=' + encodeURIComponent($('q').value));
-  $('results').replaceChildren(...(found.length ? found.map(t => row({...t, sub:t.artist + ' · ' + time(t.duration)}, [['Add', () => act('add', {id:t.id})], ['Next', () => act('add', {id:t.id, next:true})]])) : [Object.assign(document.createElement('li'), {className:'empty', textContent:'No songs found. Try another word.'})]));
+  $('results').replaceChildren(...(found.length ? found.map(t => row({...t, sub:t.artist + ' · ' + time(t.duration)}, [['Add', () => act('add', {id:t.id})], ['Next', () => act('add', {id:t.id, next:true})]])) : [empty('No songs found. Try another word.')]));
 };
+/* servers, routing */
+function card(g, ok) {
+  const d = document.createElement('div'), top = document.createElement('div'), name = document.createElement('b');
+  d.className = 'sv'; top.className = 'top';
+  if (g.icon) { const bg = document.createElement('div'); bg.className = 'bgi'; bg.style.backgroundImage = `url("${g.icon}")`; top.append(bg); }
+  let ico;
+  if (g.icon) { ico = document.createElement('img'); ico.src = g.icon; ico.alt = ''; ico.referrerPolicy = 'no-referrer'; } else { ico = document.createElement('div'); ico.textContent = g.name.slice(0, 2).toUpperCase(); }
+  ico.className = 'ico'; name.textContent = g.name;
+  let btn;
+  if (ok) { btn = document.createElement('button'); btn.textContent = 'Open player'; btn.onclick = () => { setGuild(g.id); go('player'); }; }
+  else { btn = document.createElement('a'); btn.href = g.invite; btn.target = '_blank'; btn.rel = 'noopener'; btn.textContent = 'Invite bot'; }
+  btn.classList.add('btn'); if (ok) btn.classList.add('primary');
+  d.append(top, ico, name, btn); return d;
+}
+async function loadServers() {
+  const data = await api('guilds'); joined = data.joined;
+  $('guild').replaceChildren(...joined.map(g => new Option(g.name, g.id)));
+  $('joined').replaceChildren(...(joined.length ? joined.map(g => card(g, true)) : [Object.assign(document.createElement('p'), {className:'empty', textContent:'The bot is not in any of your servers yet.'})]));
+  $('invitable').replaceChildren(...(data.invitable.length ? data.invitable.map(g => card(g, false)) : [Object.assign(document.createElement('p'), {className:'empty', textContent:'No other servers you can add the bot to.'})]));
+  if (!joined.some(g => g.id === guildId)) guildId = '';
+  $('guild').value = guildId;
+}
+function setGuild(id) { guildId = id; store.set('jb-guild', id); $('guild').value = id; $('channel').dataset.list = ''; last = ''; }
+const PAGES = Object.keys(TITLES);
+function go(page) { location.hash = '#/' + page + (guildId && (page === 'player' || page === 'stats') ? '/' + guildId : ''); route(); }
+function route() {
+  let [, page, g] = location.hash.split('/');
+  if (g && joined.some(x => x.id === g) && g !== guildId) setGuild(g);
+  if (!PAGES.includes(page)) page = guildId ? 'player' : 'servers';
+  if (!guildId && (page === 'player' || page === 'stats')) page = 'servers';
+  current = page;
+  document.querySelectorAll('.page').forEach(s => s.hidden = s.id !== 'p-' + page);
+  document.querySelectorAll('nav [data-p]').forEach(b => b.classList.toggle('on', b.dataset.p === page));
+  $('ptitle').textContent = TITLES[page]; $('crumb').textContent = 'Pages / ' + TITLES[page];
+  if (page === 'player') refresh().catch(() => {});
+  if (page === 'stats') loadStats().catch(() => {});
+}
+window.addEventListener('hashchange', route);
+$('guild').onchange = e => { setGuild(e.target.value); go(current === 'stats' ? 'stats' : 'player'); };
+/* stats */
+async function loadStats() {
+  const s = await api('stats?guild=' + guildId);
+  $('tiles').replaceChildren(...[['Songs played', s.plays], ['Requests', s.requests], ['Hours listened', (s.minutes / 60).toFixed(1)], ['Top artist', s.topArtists[0] ? s.topArtists[0].name : 'None yet']].map(([k, v]) => {
+    const t = document.createElement('div'), a = document.createElement('span'), b = document.createElement('b'); t.className = 'tile'; a.textContent = k; b.textContent = v; b.title = v; t.append(a, b); return t; }));
+  const max = Math.max(1, ...s.perDay.map(d => d.plays));
+  $('chart').replaceChildren(...s.perDay.map(d => { const b = document.createElement('div'); b.style.height = (d.plays / max * 100) + '%'; b.title = d.day + ': ' + d.plays + ' plays'; return b; }));
+  const fill = (id, list, unit) => $(id).replaceChildren(...(list.length ? list.map((x, i) => row({title:(i + 1) + '. ' + x.name, sub:x.count + ' ' + unit}, [])) : [empty('Nothing yet. Play some music!')]));
+  fill('top-songs', s.topSongs, 'plays'); fill('top-artists', s.topArtists, 'plays'); fill('top-users', s.topUsers, 'requests');
+}
+/* help */
+const CMDS = [['/play <song>','Search Jellyfin (suggestions appear as you type) and play or queue a song'],['/playlist <name>','Load a Jellyfin playlist'],['/skip, /previous','Next or previous song'],['/rewind [seconds]','Go back (default 10 seconds)'],['/pause','Pause or resume'],['/volume <0-150>','Set the volume'],['/loop [mode]','Repeat off, song or queue (empty cycles)'],['/effect <name>','Toggle an audio effect, or reset them'],['/queue, /clear','Show or clear the queue'],['/nowplaying','Show the current song'],['/stop','Stop and leave the channel'],['/panel','Link to this web panel']];
+$('cmds').replaceChildren(...CMDS.map(([c, d]) => { const r = document.createElement('tr'), a = document.createElement('td'), b = document.createElement('td'), code = document.createElement('code'); code.textContent = c; a.append(code); b.textContent = d; r.append(a, b); return r; }));
+const FXHELP = {'Bass boost':'Adds low-end punch','Treble':'Brightens vocals and highs','Nightcore':'Faster and higher pitched','Vaporwave':'Slower and lower pitched','8D audio':'Sound slowly circles your head (best with headphones)','Karaoke':'Reduces centre-panned vocals','Normalise':'Evens out loud and quiet parts'};
+$('fxhelp').replaceChildren(...Object.entries(FXHELP).map(([c, d]) => { const r = document.createElement('tr'), a = document.createElement('td'), b = document.createElement('td'); a.textContent = c; b.textContent = d; r.append(a, b); return r; }));
+/* menu + settings */
 const menu = $('menu');
 $('avatar').onclick = e => { e.stopPropagation(); menu.hidden = !menu.hidden; };
-document.addEventListener('click', () => { menu.hidden = true; });
+document.addEventListener('click', e => { if (!menu.contains(e.target)) menu.hidden = true; });
 document.addEventListener('keydown', e => { if (e.key === 'Escape') menu.hidden = true; });
-const dlg = $('settings');
+const dlg = $('settings'), F = {name:'s-name', theme:'s-theme', accent:'s-accent', embedColor:'s-embed', logo:'s-logo', favicon:'s-fav', bitrate:'s-bitrate', defaultVolume:'s-vol', idleMinutes:'s-idle', status:'s-status', statusType:'s-stype', statusText:'s-stext', presence:'s-presence'};
+$('s-theme').replaceChildren(...[...Object.keys(THEMES), 'custom'].map(k => new Option(k[0].toUpperCase() + k.slice(1), k)));
 $('open-settings').onclick = () => {
-  $('s-name').value = settings.name; $('s-accent').value = settings.accent; $('s-embed').value = settings.embedColor;
-  $('s-logo').value = settings.logo; $('s-fav').value = settings.favicon;
+  menu.hidden = true;
+  for (const [k, id] of Object.entries(F)) $(id).value = settings[k];
+  $('s-msgs').replaceChildren(...Object.entries(settings.messages).map(([k, v]) => { const l = document.createElement('label'), i = document.createElement('input'); l.textContent = k; i.type = 'text'; i.maxLength = 40; i.value = v; i.dataset.key = k; l.append(i); return l; }));
   dlg.showModal ? dlg.showModal() : dlg.setAttribute('open', '');
 };
 $('s-cancel').onclick = () => dlg.close ? dlg.close() : dlg.removeAttribute('open');
-$('s-accent').oninput = e => document.documentElement.style.setProperty('--accent', e.target.value);
 $('s-save').onclick = async () => {
-  try {
-    brand(await api('settings', {name:$('s-name').value, accent:$('s-accent').value, embedColor:$('s-embed').value, logo:$('s-logo').value, favicon:$('s-fav').value}));
-    $('s-cancel').onclick(); toast('Settings saved'); 
-  } catch { brand(settings); }
+  const body = {messages:{}};
+  for (const [k, id] of Object.entries(F)) body[k] = $(id).value;
+  $('s-msgs').querySelectorAll('input').forEach(i => body.messages[i.dataset.key] = i.value);
+  try { brand(await api('settings', body)); $('s-cancel').onclick(); toast('Settings saved', true); } catch {}
 };
 (async () => {
   const me = await api('me');
   brand(me.settings); $('avimg').src = me.avatar; $('uname').textContent = me.name; $('open-settings').hidden = !me.owner;
-  $('guild').append(...(await api('guilds')).map(g => new Option(g.name, g.id)));
-  lists(); refresh();
-  setInterval(() => refresh().catch(() => {}), 2000);
+  await loadServers(); route();
+  if (joined.length) lists().catch(() => {});
+  setInterval(() => { if (current === 'player') refresh().catch(() => {}); }, 2000);
 })();
 </script></body></html>

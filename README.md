@@ -1,39 +1,46 @@
-# Jellyfin Discord Music Bot
+# Jellybot
+
+Repository: https://github.com/Alexhill2233/Jellyfin-Discord-Music-Bot
 
 A Discord music bot that plays music from your own [Jellyfin](https://jellyfin.org) server, with a full web control panel. Built with discord.js, sharded, and packaged for Docker and Portainer.
 
 ## Features
 
 **Web panel**
-- Modern, responsive design that follows your light or dark theme, tinted by the album art
+- Sidebar layout with Servers, Player, Stats and Help pages; the panel remembers your server and page when you refresh
+- Server page: servers the bot is in, plus servers you manage where it can be invited (one-click invite)
+- Player: now playing with album art, seekable progress, previous, skip, rewind/forward 10s, pause, stop, volume (0 to 150%), shuffle, repeat (off, song, queue), clear queue
+- Audio effects you can toggle live: bass boost, treble, nightcore, vaporwave, 8D, karaoke, normalise
+- Search Jellyfin and add songs to the queue or play them next; browse and play playlists; save the queue as a playlist
+- Stats: songs played, requests, hours listened, 14-day chart, top songs, top artists and most active requesters per server
+- Help page with how it works, every command and every effect
+- Profile picture menu with your own theme choice (Aurora, Midnight, Sunset, Forest, Rose), bot settings and log out
 - Log in with Discord; you only see servers you share with the bot
-- Your Discord profile picture in the corner, with a menu for bot settings and log out
-- Server selector and voice channel selector (only channels you can join)
-- Now playing with album art, seekable progress bar, previous, skip, rewind 10s, forward 10s, pause/resume, stop
-- Volume (0 to 150%), shuffle, repeat (off, song, queue) and clear queue
-- Search Jellyfin and add songs to the queue, or play them next
-- Queue with artwork, remove buttons and save-as-playlist
-- Browse and play Jellyfin playlists
-- Browser tab shows the current song
 
 **Bot settings (bot owner only)**
-- Bot name, panel colour, embed colour, logo and favicon, saved to a Docker volume and applied to the panel and every Discord embed
+- Look: bot name, default theme, custom panel colour, embed colour, logo and favicon
+- Audio: Opus bitrate (64 to 384 kbps), default volume, idle time before leaving voice
+- Discord status: rotate song and text, song only or text only, activity type, presence (online, idle, do not disturb), custom text with `{panel}` and `{servers}`
+- Message titles: rename Now playing, Added to queue, Skipped, Paused and more
 
 **Discord**
 - Rich embeds for every command, with album art, progress bar, volume, loop mode and queue size
 - Autocomplete: type `/play` and pick from matching Jellyfin songs as you type; `/playlist` suggests playlists too
-- Status rotates between what is playing and the web panel address
-- Commands: `/play`, `/playlist`, `/skip`, `/previous`, `/rewind`, `/pause`, `/volume`, `/loop`, `/clear`, `/stop`, `/queue`, `/nowplaying`, `/panel`
-- Leaves the voice channel after 5 minutes of silence
+- Commands: `/play`, `/playlist`, `/skip`, `/previous`, `/rewind`, `/pause`, `/volume`, `/loop`, `/effect`, `/queue`, `/clear`, `/nowplaying`, `/stop`, `/panel`
+- Leaves the voice channel after it has been idle for a while
+
+**Audio quality**
+- One ffmpeg pass to 48 kHz stereo, then Opus at your chosen bitrate (default 128 kbps) tuned for music with maximum encoder complexity
+- Discord limits the real quality to the voice channel's bitrate, so raise it in the channel settings for the best sound
 
 **Under the hood**
 - Sharding via `ShardingManager`, so one deployment serves many servers
-- Separate queue, volume, loop mode and voice connection per server
+- Separate queue, volume, loop mode, effects and voice connection per server
 - Streams straight from Jellyfin through ffmpeg, with auto-reconnect
 - Supports Discord's current voice encryption (DAVE)
 - Multi-arch Docker image (amd64 and arm64)
 
-**Not included yet:** Lidarr requests, autoplay, lyrics. Queues and web logins are kept in memory and reset when the container restarts.
+**Not included yet:** Lidarr requests, autoplay, lyrics. Queues and web logins are kept in memory and reset when the container restarts. Settings and stats are stored in the `jellybot-data` volume.
 
 ## Setup
 
@@ -78,7 +85,7 @@ volumes:
   jellybot-data:
 ```
 
-The `jellybot-data` volume stores your bot settings, so keep it. To use a different host port, change only the left number in `ports`, for example `"3005:3000"`.
+The `jellybot-data` volume stores your bot settings and stats, so keep it. To use a different host port, change only the left number in `ports`, for example `"3005:3000"`.
 
 | Variable | Value |
 |---|---|
@@ -100,7 +107,7 @@ Open `PUBLIC_URL`, log in with Discord, pick a server, join a voice channel in D
 For HTTPS, put the panel behind a reverse proxy and set `PUBLIC_URL` to the https address. Update the Discord redirect to match.
 
 ### Bot settings
-The Discord account that owns the bot application (or a member of its team) sees **Bot settings** in the avatar menu. Colours apply instantly to the panel and, within a few seconds, to Discord embeds. Logo and favicon are links to images (https). Other users do not see the settings option and the server refuses their changes.
+The Discord account that owns the bot application (or a member of its team) sees **Bot settings** in the avatar menu. Changes apply straight away to the panel and the Discord status, and within a few seconds to embeds. The new bitrate and effects apply the next time a song starts. Logo and favicon are links to images (https). Other users do not see the settings option and the server refuses their changes.
 
 ## Run locally
 
@@ -117,4 +124,4 @@ docker compose logs -f
 - **Slash commands missing:** they register at startup and can take a few minutes to appear. Re-invite the bot with the link above if needed.
 
 ## Security notes
-Anyone who shares a server with the bot can use the panel, browse the chosen Jellyfin user's music and save playlists. Only invite it to servers you trust.
+Anyone who shares a server with the bot can use the panel, browse the chosen Jellyfin user's music and save playlists. Only invite it to servers you trust. Never commit a `.env` file; it is already in `.gitignore`.
