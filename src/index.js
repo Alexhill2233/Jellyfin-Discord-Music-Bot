@@ -4,6 +4,7 @@ const express = require('express');
 const { ShardingManager, ShardClientUtil, REST, Routes, SlashCommandBuilder } = require('discord.js');
 const jf = require('./jellyfin');
 const settings = require('./settings');
+const stats = require('./stats');
 const { DISCORD_TOKEN, DISCORD_CLIENT_ID, DISCORD_CLIENT_SECRET, PUBLIC_URL, SHARDS = 'auto' } = process.env;
 const manager = new ShardingManager(path.join(__dirname, 'shard.js'), {
   token: DISCORD_TOKEN, totalShards: SHARDS === 'auto' ? 'auto' : Number(SHARDS),
@@ -20,6 +21,8 @@ const commands = [
   cmd('stop', 'Stop and leave'), cmd('queue', 'Show queue'), cmd('nowplaying', 'Current song'),
   cmd('loop', 'Set repeat mode').addStringOption(o => o.setName('mode').setDescription('Leave empty to cycle')
     .addChoices({ name: 'Off', value: 'off' }, { name: 'Song', value: 'track' }, { name: 'Queue', value: 'queue' })),
+  cmd('effect', 'Toggle an audio effect').addStringOption(o => o.setName('name').setDescription('Effect').setRequired(true)
+    .addChoices(...['bassboost', 'treble', 'nightcore', 'vaporwave', '8d', 'karaoke', 'normalise', 'off'].map(v => ({ name: v, value: v })))),
   cmd('clear', 'Clear the queue'), cmd('panel', 'Link to the web panel'),
 ].map(c => c.toJSON());
 
@@ -67,7 +70,22 @@ const shared = async session => {
   if (!list.length) throw new Error('You do not share a server with the bot');
   return list;
 };
-app.get('/api/guilds', wrap(async (req, res) => res.json(await shared(req.session))));
+app.get('/api/guilds', wrap(async (req, res) => {
+  const ids = new Set((await manager.broadcastEval(c => [...c.guilds.cache.keys()])).flat());
+  const info = g => ({ id: g.id, name: g.name, icon: g.icon ? `https://cdn.discordapp.com/icons/${g.id}/${g.icon}.png?size=128` : '' });
+  const invite = id => `https://discord.com/oauth2/authorize?${new URLSearchParams({
+    client_id: DISCORD_CLIENT_ID, scope: 'bot applications.commands', permissions: '3146752', guild_id: id, disable_guild_select: 'true' })}`;
+  const mine = req.session.guilds;
+  res.json({
+    joined: mine.filter(g => ids.has(g.id)).map(info),
+    invitable: mine.filter(g => !ids.has(g.id) && (g.owner || BigInt(g.permissions || 0) & 0x28n)).map(g => ({ ...info(g), invite: invite(g.id) })),
+  });
+}));
+app.get('/api/stats', wrap(async (req, res) => {
+  const g = String(req.query.guild || '');
+  if (!req.session.guilds.some(x => x.id === g)) throw new Error('Not your server');
+  res.json(stats.summary(g));
+}));
 app.get('/api/search', wrap(async (req, res) => { await shared(req.session); res.json(await jf.search(String(req.query.q || ''))); }));
 app.get('/api/playlists', wrap(async (req, res) => { await shared(req.session); res.json(await jf.playlists()); }));
 const control = wrap(async (req, res) => {
@@ -91,7 +109,9 @@ app.get('/api/me', (req, res) => {
 });
 app.post('/api/settings', wrap(async (req, res) => {
   if (!owners.has(req.session.user.id)) throw new Error('Only the bot owner can change settings');
-  res.json(settings.set(req.body || {}));
+  const saved = settings.set(req.body || {});
+  manager.broadcastEval(c => c.updatePresence?.()).catch(() => {});
+  res.json(saved);
 }));
 app.use(express.static(path.join(__dirname, '..', 'public')));
 (async () => {
