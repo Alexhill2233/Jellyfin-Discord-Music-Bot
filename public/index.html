@@ -97,9 +97,10 @@ dialog input[type=color]{height:42px;padding:3px}.pair{display:grid;grid-templat
 <div class="grid">
 <section class="card"><div class="row" style="justify-content:space-between"><h2 style="margin:0">Queue <span id="qcount"></span></h2>
 <span class="row" style="margin:0"><button id="save">Save as playlist</button><button class="ic" data-a="clear" data-i="trash" title="Clear queue" aria-label="Clear queue" style="width:38px;height:38px"></button></span></div><ul id="queue"></ul></section>
-<section class="card"><div class="tabs"><button class="on" data-tab="find">Search</button><button data-tab="lists">Playlists</button></div>
+<section class="card"><div class="tabs"><button class="on" data-tab="find">Search</button><button data-tab="lists">Playlists</button><button data-tab="req" id="tab-req" hidden>Request</button></div>
 <div id="find"><form id="search" class="row" style="flex-wrap:nowrap"><input id="q" type="search" placeholder="Song, artist or album" required style="flex:1;max-width:none"><button class="primary">Search</button></form><ul id="results"></ul></div>
-<ul id="lists" hidden></ul></section></div></section>
+<ul id="lists" hidden></ul>
+<div id="req" hidden><form id="reqform" class="row" style="flex-wrap:nowrap"><input id="rq" type="search" placeholder="Album or artist to request" required style="flex:1;max-width:none"><button class="primary">Find</button></form><p class="empty" style="margin:0">Requests go to Lidarr, which downloads the album for Jellyfin.</p><ul id="reqresults"></ul></div></section></div></section>
 <section id="p-stats" class="page" hidden><div class="hero"><h2>Server stats</h2><p>What this server has been listening to.</p></div>
 <div class="tiles" id="tiles"></div>
 <div class="card"><h2>Songs played, last 14 days</h2><div class="chart" id="chart"></div></div>
@@ -110,7 +111,7 @@ dialog input[type=color]{height:42px;padding:3px}.pair{display:grid;grid-templat
 <ul><li>Audio is decoded by ffmpeg and sent to Discord as Opus, tuned for music at the bitrate set by the bot owner.</li><li>Discord caps quality at the voice channel's bitrate. To hear the best sound, raise it in the channel's settings (higher needs server boosts).</li><li>The bot leaves the channel after it has been idle for a while.</li></ul></section>
 <section class="card"><h2>Slash commands</h2><table id="cmds"></table></section>
 <section class="card"><h2>Audio effects</h2><table id="fxhelp"></table><p>Changing an effect restarts the song at the same spot. Nightcore and vaporwave cannot be combined.</p></section>
-<section class="card"><h2>Tips</h2><ul><li>Pick the server and page you want, and the panel remembers it when you refresh.</li><li>Use the <b>Next</b> button on a search result to queue a song right after the current one.</li><li>Only the bot owner sees Bot settings in the profile menu. Everyone can choose their own panel theme there.</li><li>Nothing playing? Check you are in a voice channel and that the bot can see and join it.</li></ul></section></section>
+<section class="card"><h2>Tips</h2><ul><li>Pick the server and page you want, and the panel remembers it when you refresh.</li><li>Use the <b>Next</b> button on a search result to queue a song right after the current one.</li><li>Only the bot owner sees Bot settings in the profile menu. Everyone can choose their own panel theme there.</li><li>If music requests are set up, the <b>Request</b> tab (or <code>/request</code>) asks Lidarr to download an album.</li><li>Nothing playing? Check you are in a voice channel and that the bot can see and join it.</li></ul></section></section>
 </main></div>
 <dialog id="settings"><h2>Bot settings</h2>
 <h3>Look</h3><label>Bot name<input id="s-name" type="text" maxlength="32"></label>
@@ -123,6 +124,7 @@ dialog input[type=color]{height:42px;padding:3px}.pair{display:grid;grid-templat
 <label>Activity type<select id="s-stype"><option value="playing">Playing</option><option value="listening">Listening to</option><option value="watching">Watching</option><option value="competing">Competing in</option></select></label></div>
 <label>Status text (use {panel} and {servers})<input id="s-stext" type="text" maxlength="100"></label>
 <label>Presence<select id="s-presence"><option value="online">Online</option><option value="idle">Idle</option><option value="dnd">Do not disturb</option></select></label>
+<h3>Music requests (Lidarr)</h3><label>Who can request albums<select id="s-requests"><option value="owner">Bot owner only</option><option value="everyone">Everyone in a shared server</option></select></label>
 <h3>Message titles</h3><div class="pair" id="s-msgs"></div>
 <div class="row" style="justify-content:flex-end"><button id="s-cancel">Cancel</button><button class="primary" id="s-save">Save</button></div></dialog>
 <div id="msg" role="status"></div>
@@ -219,7 +221,7 @@ $('vol').onchange = e => { act('volume', {value:+e.target.value}); e.target.blur
 $('channel').onchange = e => e.target.value && act('join');
 document.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => {
   document.querySelectorAll('[data-tab]').forEach(x => x.classList.toggle('on', x === b));
-  $('find').hidden = b.dataset.tab !== 'find'; $('lists').hidden = b.dataset.tab !== 'lists';
+  $('find').hidden = b.dataset.tab !== 'find'; $('lists').hidden = b.dataset.tab !== 'lists'; $('req').hidden = b.dataset.tab !== 'req';
 });
 const lists = async () => $('lists').replaceChildren(...(await api('playlists')).map(p => row({title:p.name, sub:'Playlist'}, [['Play', () => act('playlist', {id:p.id})]])));
 $('save').onclick = async () => { const name = prompt('Playlist name'); if (name) { await act('save', {name}); toast('Saved to Jellyfin', true); lists(); } };
@@ -227,6 +229,12 @@ $('search').onsubmit = async e => {
   e.preventDefault();
   const found = await api('search?q=' + encodeURIComponent($('q').value));
   $('results').replaceChildren(...(found.length ? found.map(t => row({...t, sub:t.artist + ' · ' + time(t.duration)}, [['Add', () => act('add', {id:t.id})], ['Next', () => act('add', {id:t.id, next:true})]])) : [empty('No songs found. Try another word.')]));
+};
+$('reqform').onsubmit = async e => {
+  e.preventDefault();
+  const found = await api('lidarr/search?q=' + encodeURIComponent($('rq').value));
+  $('reqresults').replaceChildren(...(found.length ? found.map(a => row({title:a.title, art:a.art, sub:[a.artist, a.year, a.type].filter(Boolean).join(' · ')}, [[a.inLibrary ? 'Search again' : 'Request', async () => {
+    const r = await api('lidarr/request', {id:a.id}); toast(r.status === 'search' ? 'Already in Lidarr. Searching again.' : 'Requested: ' + r.title, true); }]])) : [empty('Nothing found. Try another search.')]));
 };
 /* servers, routing */
 function card(g, ok) {
@@ -278,7 +286,7 @@ async function loadStats() {
   fill('top-songs', s.topSongs, 'plays'); fill('top-artists', s.topArtists, 'plays'); fill('top-users', s.topUsers, 'requests');
 }
 /* help */
-const CMDS = [['/play <song>','Search Jellyfin (suggestions appear as you type) and play or queue a song'],['/playlist <name>','Load a Jellyfin playlist'],['/skip, /previous','Next or previous song'],['/rewind [seconds]','Go back (default 10 seconds)'],['/pause','Pause or resume'],['/volume <0-150>','Set the volume'],['/loop [mode]','Repeat off, song or queue (empty cycles)'],['/effect <name>','Toggle an audio effect, or reset them'],['/queue, /clear','Show or clear the queue'],['/nowplaying','Show the current song'],['/stop','Stop and leave the channel'],['/panel','Link to this web panel']];
+const CMDS = [['/play <song>','Search Jellyfin (suggestions appear as you type) and play or queue a song'],['/playlist <name>','Load a Jellyfin playlist'],['/skip, /previous','Next or previous song'],['/rewind [seconds]','Go back (default 10 seconds)'],['/pause','Pause or resume'],['/volume <0-150>','Set the volume'],['/loop [mode]','Repeat off, song or queue (empty cycles)'],['/effect <name>','Toggle an audio effect, or reset them'],['/queue, /clear','Show or clear the queue'],['/nowplaying','Show the current song'],['/stop','Stop and leave the channel'],['/request <album>','Ask Lidarr to download an album (when set up)'],['/panel','Link to this web panel']];
 $('cmds').replaceChildren(...CMDS.map(([c, d]) => { const r = document.createElement('tr'), a = document.createElement('td'), b = document.createElement('td'), code = document.createElement('code'); code.textContent = c; a.append(code); b.textContent = d; r.append(a, b); return r; }));
 const FXHELP = {'Bass boost':'Adds low-end punch','Treble':'Brightens vocals and highs','Nightcore':'Faster and higher pitched','Vaporwave':'Slower and lower pitched','8D audio':'Sound slowly circles your head (best with headphones)','Karaoke':'Reduces centre-panned vocals','Normalise':'Evens out loud and quiet parts'};
 $('fxhelp').replaceChildren(...Object.entries(FXHELP).map(([c, d]) => { const r = document.createElement('tr'), a = document.createElement('td'), b = document.createElement('td'); a.textContent = c; b.textContent = d; r.append(a, b); return r; }));
@@ -287,7 +295,7 @@ const menu = $('menu');
 $('avatar').onclick = e => { e.stopPropagation(); menu.hidden = !menu.hidden; };
 document.addEventListener('click', e => { if (!menu.contains(e.target)) menu.hidden = true; });
 document.addEventListener('keydown', e => { if (e.key === 'Escape') menu.hidden = true; });
-const dlg = $('settings'), F = {name:'s-name', theme:'s-theme', accent:'s-accent', embedColor:'s-embed', logo:'s-logo', favicon:'s-fav', bitrate:'s-bitrate', defaultVolume:'s-vol', idleMinutes:'s-idle', status:'s-status', statusType:'s-stype', statusText:'s-stext', presence:'s-presence'};
+const dlg = $('settings'), F = {name:'s-name', theme:'s-theme', accent:'s-accent', embedColor:'s-embed', logo:'s-logo', favicon:'s-fav', bitrate:'s-bitrate', defaultVolume:'s-vol', idleMinutes:'s-idle', status:'s-status', statusType:'s-stype', statusText:'s-stext', presence:'s-presence', requests:'s-requests'};
 $('s-theme').replaceChildren(...[...Object.keys(THEMES), 'custom'].map(k => new Option(k[0].toUpperCase() + k.slice(1), k)));
 $('open-settings').onclick = () => {
   menu.hidden = true;
@@ -307,6 +315,7 @@ $('s-save').onclick = async () => {
   brand(me.settings); $('avimg').src = me.avatar; $('uname').textContent = me.name; $('open-settings').hidden = !me.owner;
   await loadServers(); route();
   if (joined.length) lists().catch(() => {});
+  api('lidarr').then(l => { $('tab-req').hidden = !l.allowed; }).catch(() => {});
   setInterval(() => { if (current === 'player') refresh().catch(() => {}); }, 2000);
 })();
 </script></body></html>

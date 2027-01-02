@@ -23,10 +23,14 @@ A Discord music bot that plays music from your own [Jellyfin](https://jellyfin.o
 - Discord status: rotate song and text, song only or text only, activity type, presence (online, idle, do not disturb), custom text with `{panel}` and `{servers}`
 - Message titles: rename Now playing, Added to queue, Skipped, Paused and more
 
+**Music requests (optional, Lidarr)**
+- Request albums from the Request tab or with `/request` (suggestions appear as you type); Lidarr downloads them for Jellyfin
+- The bot owner chooses whether only they or everyone can request. Works alongside Allseerr, because both talk to the same Lidarr
+
 **Discord**
 - Rich embeds for every command, with album art, progress bar, volume, loop mode and queue size
 - Autocomplete: type `/play` and pick from matching Jellyfin songs as you type; `/playlist` suggests playlists too
-- Commands: `/play`, `/playlist`, `/skip`, `/previous`, `/rewind`, `/pause`, `/volume`, `/loop`, `/effect`, `/queue`, `/clear`, `/nowplaying`, `/stop`, `/panel`
+- Commands: `/play`, `/playlist`, `/skip`, `/previous`, `/rewind`, `/pause`, `/volume`, `/loop`, `/effect`, `/request`, `/queue`, `/clear`, `/nowplaying`, `/stop`, `/panel`
 - Leaves the voice channel after it has been idle for a while
 
 **Audio quality**
@@ -40,7 +44,7 @@ A Discord music bot that plays music from your own [Jellyfin](https://jellyfin.o
 - Supports Discord's current voice encryption (DAVE)
 - Multi-arch Docker image (amd64 and arm64)
 
-**Not included yet:** Lidarr requests, autoplay, lyrics. Queues and web logins are kept in memory and reset when the container restarts. Settings and stats are stored in the `jellybot-data` volume.
+**Not included yet:** autoplay, lyrics, requests through Allseerr's own approval flow. Queues and web logins are kept in memory and reset when the container restarts. Settings and stats are stored in the `jellybot-data` volume.
 
 ## Setup
 
@@ -80,6 +84,11 @@ services:
       JELLYFIN_USERNAME: ${JELLYFIN_USERNAME}
       PUBLIC_URL: ${PUBLIC_URL}
       SHARDS: ${SHARDS:-auto}
+      LIDARR_URL: ${LIDARR_URL:-}
+      LIDARR_API_KEY: ${LIDARR_API_KEY:-}
+      LIDARR_ROOT_FOLDER: ${LIDARR_ROOT_FOLDER:-}
+      LIDARR_QUALITY_PROFILE_ID: ${LIDARR_QUALITY_PROFILE_ID:-}
+      LIDARR_METADATA_PROFILE_ID: ${LIDARR_METADATA_PROFILE_ID:-}
 
 volumes:
   jellybot-data:
@@ -96,6 +105,10 @@ The `jellybot-data` volume stores your bot settings and stats, so keep it. To us
 | `JELLYFIN_USERNAME` | Jellyfin user to use |
 | `PUBLIC_URL` | Address you open the panel at, for example `https://music.example.com` |
 | `SHARDS` | `auto` (default) or a number |
+| `LIDARR_URL` | Optional. Address the bot can reach Lidarr at, for example `http://192.168.1.50:8686` |
+| `LIDARR_API_KEY` | Optional. Lidarr > Settings > General > API Key |
+| `LIDARR_ROOT_FOLDER` | Optional. Defaults to Lidarr's first root folder |
+| `LIDARR_QUALITY_PROFILE_ID` / `LIDARR_METADATA_PROFILE_ID` | Optional. Defaults to the first profile of each |
 
 Because the secrets live in Portainer's environment variables, none of them are stored in the compose file or the repo.
 
@@ -108,6 +121,11 @@ For HTTPS, put the panel behind a reverse proxy and set `PUBLIC_URL` to the http
 
 ### Bot settings
 The Discord account that owns the bot application (or a member of its team) sees **Bot settings** in the avatar menu. Changes apply straight away to the panel and the Discord status, and within a few seconds to embeds. The new bitrate and effects apply the next time a song starts. Logo and favicon are links to images (https). Other users do not see the settings option and the server refuses their changes.
+
+### Music requests with Lidarr (optional)
+Set `LIDARR_URL` and `LIDARR_API_KEY` in Portainer's environment variables, then update the stack. Leave them empty and the Request tab and `/request` stay hidden. The keys are only ever read from the environment, never stored in the repo, the settings file or sent to the browser.
+
+By default only the bot owner can request; change **Who can request albums** in Bot settings to allow everyone in a shared server. If you run Allseerr, its music requests go through the same Lidarr, so both work side by side. New albums appear in Jellyfin after Lidarr downloads them and Jellyfin scans its library.
 
 ## Run locally
 
