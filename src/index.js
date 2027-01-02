@@ -5,6 +5,7 @@ const { ShardingManager, ShardClientUtil, REST, Routes, SlashCommandBuilder } = 
 const jf = require('./jellyfin');
 const settings = require('./settings');
 const stats = require('./stats');
+const lidarr = require('./lidarr');
 const { DISCORD_TOKEN, DISCORD_CLIENT_ID, DISCORD_CLIENT_SECRET, PUBLIC_URL, SHARDS = 'auto' } = process.env;
 const manager = new ShardingManager(path.join(__dirname, 'shard.js'), {
   token: DISCORD_TOKEN, totalShards: SHARDS === 'auto' ? 'auto' : Number(SHARDS),
@@ -23,6 +24,7 @@ const commands = [
     .addChoices({ name: 'Off', value: 'off' }, { name: 'Song', value: 'track' }, { name: 'Queue', value: 'queue' })),
   cmd('effect', 'Toggle an audio effect').addStringOption(o => o.setName('name').setDescription('Effect').setRequired(true)
     .addChoices(...['bassboost', 'treble', 'nightcore', 'vaporwave', '8d', 'karaoke', 'normalise', 'off'].map(v => ({ name: v, value: v })))),
+  cmd('request', 'Request an album from Lidarr').addStringOption(o => o.setName('album').setDescription('Album or artist').setRequired(true).setAutocomplete(true)),
   cmd('clear', 'Clear the queue'), cmd('panel', 'Link to the web panel'),
 ].map(c => c.toJSON());
 
@@ -113,6 +115,15 @@ app.post('/api/settings', wrap(async (req, res) => {
   manager.broadcastEval(c => c.updatePresence?.()).catch(() => {});
   res.json(saved);
 }));
+const canRequest = req => settings.get().requests === 'everyone' || owners.has(req.session.user.id);
+const lidarrGate = async req => {
+  await shared(req.session);
+  if (!lidarr.enabled()) throw new Error('Music requests are not set up on this bot');
+  if (!canRequest(req)) throw new Error('Music requests are limited to the bot owner');
+};
+app.get('/api/lidarr', wrap(async (req, res) => res.json({ enabled: lidarr.enabled(), allowed: lidarr.enabled() && canRequest(req) })));
+app.get('/api/lidarr/search', wrap(async (req, res) => { await lidarrGate(req); res.json(await lidarr.search(String(req.query.q || ''))); }));
+app.post('/api/lidarr/request', wrap(async (req, res) => { await lidarrGate(req); res.json(await lidarr.request(String((req.body || {}).id || ''))); }));
 app.use(express.static(path.join(__dirname, '..', 'public')));
 (async () => {
   const rest = new REST().setToken(DISCORD_TOKEN);

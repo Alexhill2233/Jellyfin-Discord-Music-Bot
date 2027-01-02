@@ -8,11 +8,11 @@ const MESSAGES = {
 const DEFAULTS = {
   name: 'Jellybot', accent: '#7b5cd6', embedColor: '#7b5cd6', logo: '', favicon: '', theme: 'aurora',
   status: 'rotate', statusType: 'playing', statusText: '/play · {panel}', presence: 'online',
-  bitrate: 128, defaultVolume: 50, idleMinutes: 5, messages: {},
+  bitrate: 128, defaultVolume: 50, idleMinutes: 5, requests: 'owner', messages: {},
 };
 const ONE_OF = {
   theme: ['aurora', 'midnight', 'sunset', 'forest', 'rose', 'custom'], status: ['rotate', 'song', 'custom'],
-  statusType: ['playing', 'listening', 'watching', 'competing'], presence: ['online', 'idle', 'dnd'],
+  statusType: ['playing', 'listening', 'watching', 'competing'], presence: ['online', 'idle', 'dnd'], requests: ['owner', 'everyone'],
 };
 const RANGE = { bitrate: [32, 384], defaultVolume: [0, 150], idleMinutes: [1, 60] };
 let cache, at = 0;

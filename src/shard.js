@@ -3,12 +3,19 @@ const getPlayer = require('./player');
 const jf = require('./jellyfin');
 const S = require('./settings');
 const stats = require('./stats');
+const lidarr = require('./lidarr');
 const client = new Client({ intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildVoiceStates] });
 const panel = process.env.PUBLIC_URL || '';
 const host = () => { try { return new URL(panel).host; } catch { return ''; } };
 const fmt = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 const isId = v => /^[0-9a-f]{32}$/i.test(v || '');
 const fail = m => ({ embeds: [new EmbedBuilder().setColor(0xe5484d).setDescription('⚠️ ' + m)] });
+
+let owners;
+async function isOwner(id) {
+  if (!owners) { const o = (await client.application.fetch()).owner; owners = new Set(o?.members ? [...o.members.keys()] : [o?.id]); }
+  return owners.has(id);
+}
 
 // Shared by slash commands and the web panel
 client.run = async (guildId, action, args, userId) => {
@@ -75,6 +82,7 @@ client.on('interactionCreate', async i => {
     try {
       const q = i.options.getFocused();
       if (i.commandName === 'play' && q.length >= 2) out = (await jf.search(q, 15)).map(t => ({ name: `${t.title} · ${t.artist}`.slice(0, 100), value: t.id }));
+      if (i.commandName === 'request' && lidarr.enabled() && q.length >= 3) out = (await lidarr.search(q, 10)).map(a => ({ name: `${a.title} · ${a.artist}${a.year ? ` (${a.year})` : ''}`.slice(0, 100), value: a.id }));
       if (i.commandName === 'playlist') out = (await jf.playlists()).filter(p => p.name.toLowerCase().includes(q.toLowerCase())).slice(0, 25).map(p => ({ name: p.name.slice(0, 100), value: p.id }));
     } catch {}
     return i.respond(out).catch(() => {});
@@ -88,6 +96,16 @@ client.on('interactionCreate', async i => {
     if (name === 'panel') {
       const cfg = S.get();
       return await i.editReply({ embeds: [new EmbedBuilder().setColor(cfg.embedColor).setTitle(`${cfg.name} web panel`).setURL(panel).setDescription(`Control the queue, playlists and volume from your browser:\n${panel}`)] });
+    }
+    if (name === 'request') {
+      if (!lidarr.enabled()) return await i.editReply(fail('Music requests are not set up on this bot.'));
+      if (S.get().requests !== 'everyone' && !(await isOwner(i.user.id))) return await i.editReply(fail('Only the bot owner can request music right now.'));
+      const q = i.options.getString('album');
+      const id = lidarr.MBID.test(q) ? q : (await lidarr.search(q, 1))[0]?.id;
+      if (!id) return await i.editReply(fail('Lidarr found nothing for that search.'));
+      const a = await lidarr.request(id), cfg = S.get();
+      return await i.editReply({ embeds: [new EmbedBuilder().setColor(cfg.embedColor).setTitle(a.status === 'search' ? 'Already in Lidarr, searching again' : 'Requested').setThumbnail(a.art || null)
+        .setDescription(`**${a.title}**\n${a.artist}${a.year ? ` (${a.year})` : ''}\n\nLidarr will download it and it will appear in Jellyfin after the next library scan.`).setFooter({ text: cfg.name })] });
     }
     if (name === 'play' || name === 'playlist') {
       const q = i.options.getString('name');
